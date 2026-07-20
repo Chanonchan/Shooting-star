@@ -6,8 +6,11 @@
 <title>Star Popper ✦</title>
 <style>
   /* ============================================================
-     STAR POPPER — cute cosmic arcade (pass 1)
+     STAR POPPER — cute cosmic arcade (pass 2)
      Single file: vanilla JS + Canvas. No libraries, no build.
+     Pass 2 adds: planet-riding mascot, parallax sky with ambient
+     shooting stars, and UPGRADE MODE (Star Dust + auto-shooter
+     + shop with persistence).
      ============================================================ */
   :root {
     --pink:   #ffb3d9;
@@ -58,12 +61,17 @@
     box-shadow: 0 4px 18px rgba(0,0,0,0.35);
     backdrop-filter: blur(6px);
     white-space: nowrap;
+    width: fit-content;
   }
   #score-chip { font-size: 22px; }
-  #score-chip .label, #best-chip .label { opacity: 0.6; font-size: 0.72em; margin-right: 6px; }
+  #score-chip .label, #best-chip .label, #dust-chip .label { opacity: 0.6; font-size: 0.72em; margin-right: 6px; }
   #best-chip { font-size: 14px; opacity: 0.9; }
   #score-chip.pop { animation: chipPop 0.25s ease; }
   @keyframes chipPop { 40% { transform: scale(1.14); } }
+
+  #dust-chip { font-size: 15px; color: var(--butter); }
+  #dust-chip .label { color: #fff; }
+  #dust-chip.pop { animation: chipPop 0.2s ease; }
 
   #lives-chip { font-size: 18px; letter-spacing: 3px; }
   #lives-chip .heart { color: #ff7eb0; text-shadow: 0 0 8px rgba(255,126,176,0.8); transition: all 0.3s ease; display: inline-block; }
@@ -109,19 +117,26 @@
     transition: width 0.35s ease;
   }
 
-  /* ---------- mute button ---------- */
-  #mute-btn {
-    position: fixed; right: 14px; bottom: 14px; z-index: 9;
-    width: 46px; height: 46px; border-radius: 50%;
+  /* ---------- corner buttons ---------- */
+  .corner-btn {
+    position: fixed; bottom: 14px; z-index: 9;
+    height: 46px; border-radius: 999px;
     background: var(--panel); border: 2px solid var(--soft);
-    color: #fff; font-size: 20px; cursor: pointer;
+    color: #fff; cursor: pointer;
+    font: inherit; font-weight: 800;
     box-shadow: 0 4px 18px rgba(0,0,0,0.35);
-    transition: transform 0.15s ease;
+    transition: transform 0.15s ease, box-shadow 0.3s ease;
   }
-  #mute-btn:hover { transform: scale(1.1); }
-  #mute-btn:active { transform: scale(0.94); }
+  .corner-btn:hover { transform: scale(1.08); }
+  .corner-btn:active { transform: scale(0.94); }
+  #mute-btn { right: 14px; width: 46px; font-size: 20px; }
+  #shop-btn {
+    left: 14px; padding: 0 20px; font-size: 16px;
+    color: var(--butter);
+  }
+  #shop-btn.afford { border-color: rgba(255,214,110,0.65); box-shadow: 0 0 16px rgba(255,200,90,0.5), 0 4px 18px rgba(0,0,0,0.35); }
 
-  /* ---------- overlays (start / game over) ---------- */
+  /* ---------- overlays (start / game over / shop) ---------- */
   .overlay {
     position: fixed; inset: 0; z-index: 8;
     display: flex; align-items: center; justify-content: center;
@@ -166,7 +181,8 @@
   .big-btn:hover { transform: scale(1.07) rotate(-1.5deg); }
   .big-btn:active { transform: scale(0.95); }
   #final-score { font-size: 46px; font-weight: 900; color: var(--butter); text-shadow: 0 0 22px rgba(255,220,130,0.6); margin: 4px 0; }
-  #final-best  { font-size: 15px; opacity: 0.85; margin-bottom: 22px; }
+  #final-best  { font-size: 15px; opacity: 0.85; margin-bottom: 8px; }
+  #final-dust  { font-size: 14px; color: var(--butter); margin-bottom: 20px; }
   #new-best {
     display: none;
     font-size: 14px; font-weight: 900; color: var(--mint);
@@ -178,6 +194,69 @@
   @keyframes newBestBounce { to { transform: scale(1.1); } }
   .go-title { font-size: clamp(26px, 6vw, 36px); font-weight: 900; margin-bottom: 4px; }
   .hint { margin-top: 18px; font-size: 12px; opacity: 0.55; }
+
+  /* ---------- shop ---------- */
+  #shop-overlay { z-index: 10; }
+  .shop-panel {
+    padding: 26px 24px 20px;
+    max-width: min(94vw, 480px);
+    max-height: 88vh;
+    display: flex; flex-direction: column;
+  }
+  .shop-title {
+    font-size: 26px; font-weight: 900; margin-bottom: 2px;
+    background: linear-gradient(180deg, #fff, var(--butter));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .shop-dust { font-size: 15px; font-weight: 800; color: var(--butter); margin-bottom: 14px; }
+  #shop-items {
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 14px;
+    padding-right: 2px;
+  }
+  .upg-row {
+    display: flex; align-items: center; gap: 12px;
+    text-align: left;
+    background: rgba(255,255,255,0.05);
+    border: 2px solid rgba(255,255,255,0.09);
+    border-radius: 20px;
+    padding: 10px 14px;
+  }
+  .upg-icon { font-size: 26px; width: 38px; text-align: center; flex-shrink: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4)); }
+  .upg-info { flex: 1; min-width: 0; }
+  .upg-name { font-weight: 900; font-size: 15px; }
+  .upg-name .lvl { font-size: 11px; opacity: 0.65; font-weight: 800; margin-left: 6px; letter-spacing: 0.06em; }
+  .upg-desc { font-size: 12px; opacity: 0.7; line-height: 1.35; }
+  .upg-effect { font-size: 12px; color: var(--mint); font-weight: 800; margin-top: 2px; }
+  .upg-buy {
+    flex-shrink: 0;
+    font: inherit; font-size: 13px; font-weight: 900;
+    color: #2b2350;
+    background: linear-gradient(180deg, var(--butter), #ffce7a);
+    border: none; border-radius: 999px;
+    padding: 8px 14px;
+    cursor: pointer;
+    box-shadow: 0 3px 12px rgba(255,200,110,0.35), inset 0 2px 0 rgba(255,255,255,0.7);
+    transition: transform 0.12s ease;
+    white-space: nowrap;
+  }
+  .upg-buy:hover:not(:disabled) { transform: scale(1.06); }
+  .upg-buy:active:not(:disabled) { transform: scale(0.94); }
+  .upg-buy:disabled {
+    background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.4);
+    box-shadow: none; cursor: default;
+  }
+  .upg-buy.maxed { background: linear-gradient(180deg, var(--mint), #6fe0b2); }
+  #reset-progress {
+    font: inherit; font-size: 11px; font-weight: 700;
+    background: none; border: none; cursor: pointer;
+    color: rgba(255,255,255,0.35);
+    text-decoration: underline dotted;
+    margin-top: 10px;
+  }
+  #reset-progress.confirm { color: #ff9c9c; }
 
   /* ---------- chapter announcement ---------- */
   #chapter-toast {
@@ -218,6 +297,7 @@
   <div class="hud-left">
     <div class="chip" id="score-chip"><span class="label">SCORE</span><span id="score">0</span></div>
     <div class="chip" id="best-chip"><span class="label">BEST</span><span id="best">0</span></div>
+    <div class="chip" id="dust-chip"><span class="label">✦ DUST</span><span id="dust">0</span></div>
   </div>
   <div class="hud-right">
     <div class="chip" id="lives-chip"></div>
@@ -232,7 +312,8 @@
 
 <div id="chapter-toast"><div class="ch-num"></div><div class="ch-name"></div></div>
 
-<button id="mute-btn" title="Toggle sound">🔊</button>
+<button class="corner-btn" id="shop-btn" title="Upgrade shop">✦ Shop</button>
+<button class="corner-btn" id="mute-btn" title="Toggle sound">🔊</button>
 
 <!-- ============ START SCREEN ============ -->
 <div class="overlay" id="start-overlay">
@@ -240,7 +321,7 @@
     <div class="game-title">✦ Star Popper ✦</div>
     <div class="tagline">Click the shooting stars — but <span class="no">dodge the bombs!</span></div>
     <button class="big-btn" id="start-btn">Start ✦</button>
-    <div class="hint">mouse or touch · golden stars are jackpots</div>
+    <div class="hint">mouse or touch · golden stars are jackpots · spend ✦ dust in the shop</div>
   </div>
 </div>
 
@@ -251,18 +332,30 @@
     <div id="new-best">✨ NEW BEST! ✨</div>
     <div id="final-score">0</div>
     <div id="final-best">Best: 0</div>
+    <div id="final-dust">✦ dust is saved — visit the shop!</div>
     <button class="big-btn" id="restart-btn">Play again ♥</button>
+  </div>
+</div>
+
+<!-- ============ UPGRADE SHOP ============ -->
+<div class="overlay hidden" id="shop-overlay">
+  <div class="panel shop-panel">
+    <div class="shop-title">✦ Star Shop ✦</div>
+    <div class="shop-dust">✦ <span id="shop-dust-count">0</span> star dust</div>
+    <div id="shop-items"></div>
+    <button class="big-btn" id="shop-close">Done ♥</button>
+    <button id="reset-progress">reset progress</button>
   </div>
 </div>
 
 <script>
 "use strict";
 /* ==================================================================
-   STAR POPPER — pass 1
+   STAR POPPER — pass 2
    Sections:  [1] Tuning constants   [2] Utilities        [3] Audio
-              [4] Backgrounds        [5] Effects (juice)  [6] Stars
-              [7] Mascot             [8] Game state       [9] Loop/input
-   Later passes will add: idle upgrades, prestige, mascot auto-shoot.
+              [4] Backgrounds        [5] Effects & dust   [6] Stars
+              [7] Planet & mascot & auto-shooter
+              [8] Game state & shop  [9] Loop/input
    ================================================================== */
 
 /* ========================= [1] TUNING ============================ */
@@ -326,6 +419,76 @@ const TUNE = {
   HIT_FORGIVE_TOUCH: 22,         // fingers get more love
   PARTICLES_PER_POP: 14,
   PARTICLES_GOLDEN: 40,
+
+  // --- planet & floating mascot ---
+  PLANET_R: 46,                  // planet radius (scales with screen)
+  PLANET_SPEED: 20,              // px/sec drift toward its wander target
+  PLANET_RETARGET: 8,            // secs between wander targets
+  FLOAT_DURATION: 12,            // secs mascot free-floats (helmet on)
+  PLANET_DIP_EVERY: 55,          // planet also takes a break this often
+  PLANET_SWAP_TIME: 1.4,         // secs to ease between stand <-> float
+
+  // --- parallax & ambient background streaks (pure decoration) ---
+  PARALLAX_FAR_DRIFT: 3,         // px/sec sideways drift, far twinkles
+  PARALLAX_MID_DRIFT: 9,         // px/sec, mid drifting stars
+  AMBIENT_STREAK_INTERVAL: 5.0,  // secs between bg shooting stars (ch.1)
+  AMBIENT_STREAK_RAMP: 0.88,     // interval *= this each chapter…
+  AMBIENT_STREAK_MIN: 1.5,       // …down to this floor
+
+  // --- STAR DUST (persistent currency; separate from score) ---
+  DUST_NORMAL: 2,                // motes dropped per normal star
+  DUST_FAST: 4,
+  DUST_GOLDEN: 25,               // golden = big dust burst
+  DUST_BONUS_PER_LEVEL: 1,       // + motes per Dust Value level
+  MOTE_SCATTER_TIME: 0.35,       // motes scatter out, then home to HUD
+  MOTE_HOME_SPEED: 850,          // px/sec homing speed
+  MOTE_SPEED_PER_LEVEL: 0.15,    // + fraction per Dust Value level
+  MOTE_CAP: 130,                 // above this, grant dust instantly
+
+  // --- MASCOT AUTO-SHOOTER (helper, never a replacement!) ---
+  AUTO_BASE_SPM: 10,             // shots per minute at level 0
+  AUTO_SPM_PER_LEVEL: 5,         // + shots/min per Fire Rate level
+  AUTO_WINDUP: 0.2,              // aim pose before the shot fires
+  AUTO_BEAM_SPEED: 950,          // px/sec homing sparkle beam
+  AUTO_MIN_LEAD_BASE: 0.55,      // won't aim at stars escaping sooner
+  AUTO_MIN_LEAD_SMART: 0.15,     // …unless Smart Targeting lvl 1+
+  HELPER_RATE_FACTOR: 0.5,       // extra helper fires at this fraction
+  CLICK_RADIUS_PER_LEVEL: 12,    // + px click forgiveness per level
+};
+
+/* ------- UPGRADE SHOP: costs, growth curves, level caps ---------- */
+/* cost at level L = round(baseCost * costGrowth^L)                  */
+const UPGRADES = {
+  fireRate: {
+    icon: "⚡", name: "Fire Rate",
+    desc: "Your buddy shoots stars on its own — faster with each level.",
+    baseCost: 25, costGrowth: 1.55, maxLevel: 15,
+  },
+  dustValue: {
+    icon: "✨", name: "Dust Value",
+    desc: "Every burst drops +1 dust mote, and motes fly home faster.",
+    baseCost: 20, costGrowth: 1.5, maxLevel: 10,
+  },
+  targeting: {
+    icon: "🎯", name: "Smart Targeting",
+    desc: "",   // desc comes from tier list below
+    baseCost: 90, costGrowth: 2.6, maxLevel: 3,
+    tiers: [
+      "Snags stars right at the edge",
+      "Can catch FAST stars",
+      "Can catch the GOLDEN star!",
+    ],
+  },
+  clickPower: {
+    icon: "💥", name: "Click Power",
+    desc: "Bigger burst radius on your clicks — near-misses still pop.",
+    baseCost: 30, costGrowth: 1.6, maxLevel: 8,
+  },
+  helper: {
+    icon: "🐣", name: "Extra Helper",
+    desc: "A tiny bubble buddy joins in and auto-shoots too!",
+    baseCost: 400, costGrowth: 3, maxLevel: 1,
+  },
 };
 
 // respect prefers-reduced-motion: calmer shake / fewer particles / slower drift
@@ -333,6 +496,8 @@ const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (REDUCED) {
   TUNE.SHAKE_POP = 0; TUNE.SHAKE_GOLDEN = 0; TUNE.SHAKE_BOMB = 0;
   TUNE.PARTICLES_PER_POP = 6; TUNE.PARTICLES_GOLDEN = 14;
+  TUNE.AMBIENT_STREAK_INTERVAL *= 2.5;   // thin out ambient streaks
+  TUNE.AMBIENT_STREAK_MIN *= 2.5;
 }
 const DRIFT = REDUCED ? 0.25 : 1;   // ambient background drift factor
 
@@ -358,6 +523,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp  = (a, b, t) => a + (b - a) * t;
 const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 const easeOut = (t) => 1 - (1 - t) ** 3;
+const easeInOut = (t) => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 const TAU = Math.PI * 2;
 
 // chunky rounded five-point star path (round joins fatten it cutely)
@@ -396,6 +562,7 @@ function glow(c, x, y, r, color, alpha) {
 const Sfx = (() => {
   let ac = null, master = null, noiseBuf = null;
   let muted = localStorage.getItem("starPopper.muted") === "1";
+  let lastCollect = 0;
 
   function init() {
     if (ac) return;
@@ -455,6 +622,15 @@ const Sfx = (() => {
       tone(f, 0.08, { vol: 0.2 });
       tone(f * 1.5, 0.06, { type: "sine", vol: 0.12, delay: 0.03 });
     },
+    // quieter pop for the mascot's auto-shots
+    autoPop() {
+      const f = 540 + rand(-20, 20);
+      tone(f, 0.07, { vol: 0.1 });
+      tone(f * 1.5, 0.05, { type: "sine", vol: 0.06, delay: 0.02 });
+    },
+    pew() {  // soft sparkle-shot
+      tone(880, 0.12, { type: "sine", vol: 0.08, slide: 500 });
+    },
     // sparkling ascending chime for the jackpot
     golden() {
       [660, 880, 1108, 1318, 1760].forEach((f, i) =>
@@ -478,13 +654,24 @@ const Sfx = (() => {
       [392, 330, 262, 196].forEach((f, i) =>
         tone(f, 0.3, { type: "sine", vol: 0.16, delay: i * 0.18 }));
     },
+    collect() {  // tiny dust tick, throttled so streams stay gentle
+      const now = performance.now();
+      if (now - lastCollect < 65) return;
+      lastCollect = now;
+      tone(1300 + rand(-80, 200), 0.05, { type: "sine", vol: 0.05 });
+    },
+    buy() {
+      [659, 988].forEach((f, i) => tone(f, 0.14, { type: "triangle", vol: 0.15, delay: i * 0.07 }));
+    },
+    deny() { tone(180, 0.14, { type: "sine", vol: 0.12 }); },
     ui() { tone(700, 0.06, { type: "sine", vol: 0.1 }); },
   };
 })();
 
 /* ========================= [4] BACKGROUNDS ======================= */
-/* Cosmic chapters. Each scene = gradient + ambient decorations.
-   Scenes crossfade softly when a chapter is reached.               */
+/* Cosmic chapters. Parallax layers (far twinkles / mid stars /
+   nebula decorations) + ambient decorative shooting stars that get
+   livelier in later chapters. Scenes crossfade softly.             */
 const CHAPTERS = [
   { name: "Starry Night",   top: "#070b22", bot: "#1c2150" },
   { name: "Rosy Nebula",    top: "#190b2e", bot: "#45205e" },
@@ -492,16 +679,28 @@ const CHAPTERS = [
   { name: "Spiral Galaxy",  top: "#0a0a1f", bot: "#241243" },
   { name: "Cosmic Candy",   top: "#241542", bot: "#5c3a78" },
 ];
+// ambient streak palettes: early chapters soft white, later ones colorful
+const STREAK_COLORS_EARLY = ["255,255,255", "210,220,255"];
+const STREAK_COLORS_LATE  = ["255,255,255", "255,190,225", "180,200,255", "185,255,220", "255,235,175"];
 
 const Background = (() => {
-  let twinkles = [], blobs = [], arms = [], bokeh = [];
+  let twinkles = [], midStars = [], blobs = [], arms = [], bokeh = [];
+  const streaks = [];            // ambient decorative shooting stars
+  let streakTimer = 2;
 
   function rebuild() {
-    twinkles = []; blobs = []; arms = []; bokeh = [];
+    twinkles = []; midStars = []; blobs = []; arms = []; bokeh = [];
     const n = Math.floor((W * H) / 9000);
     for (let i = 0; i < n; i++) twinkles.push({
       x: Math.random() * W, y: Math.random() * H,
       r: rand(0.6, 2.1), ph: rand(0, TAU), sp: rand(0.6, 2.2),
+    });
+    // mid parallax layer: fewer, larger, softly tinted drifting stars
+    const nm = Math.floor((W * H) / 38000);
+    for (let i = 0; i < nm; i++) midStars.push({
+      x: Math.random() * W, y: Math.random() * H,
+      r: rand(1.8, 3.4), ph: rand(0, TAU),
+      c: ["255,255,255", "255,220,240", "215,225,255", "220,255,240"][randi(4)],
     });
     for (let i = 0; i < 6; i++) blobs.push({
       x: Math.random(), y: Math.random(), r: rand(0.18, 0.4),
@@ -516,6 +715,69 @@ const Background = (() => {
       c: ["#ffb3d9", "#a8b4ff", "#a8ffd8", "#ffe9a8"][randi(4)],
       ph: rand(0, TAU),
     });
+  }
+
+  /* ---- ambient shooting stars: decoration only, never clickable.
+     Kept dim + thin so they read as "far away" vs gameplay stars. */
+  function spawnStreak(chapter) {
+    const layer = Math.random() < 0.55 ? 0 : 1;      // 0 = far, 1 = mid
+    const fromTop = Math.random() < 0.7;
+    const x = fromTop ? rand(-W * 0.1, W * 0.9) : (Math.random() < 0.5 ? -40 : W + 40);
+    const y = fromTop ? -40 : rand(0, H * 0.5);
+    const ang = fromTop
+      ? rand(0.35, 0.75) * Math.PI * (x > W * 0.6 ? 1 : 1) * (Math.random() < 0.5 && x > W * 0.3 ? -1 : 1)
+      : (x < 0 ? rand(-0.15, 0.3) : Math.PI - rand(-0.15, 0.3));
+    const dir = fromTop ? (Math.random() < 0.5 ? 1 : -1) : 1;
+    const a2 = fromTop ? (dir > 0 ? rand(0.9, 1.4) : rand(1.75, 2.25)) : ang; // radians, downward-ish
+    const colors = chapter >= 1 ? STREAK_COLORS_LATE : STREAK_COLORS_EARLY;
+    streaks.push({
+      x, y,
+      dx: Math.cos(a2), dy: Math.abs(Math.sin(a2)),
+      speed: rand(420, 950) * (layer ? 1 : 0.6),
+      len: rand(70, 170) * (layer ? 1 : 0.65),
+      w: layer ? rand(1.6, 2.6) : rand(1, 1.7),
+      alpha: (layer ? 0.4 : 0.22) * rand(0.7, 1),
+      color: colors[randi(colors.length)],
+      layer, life: 0,
+    });
+  }
+
+  function update(dt, chapter) {
+    streakTimer -= dt;
+    if (streakTimer <= 0) {
+      spawnStreak(chapter);
+      const iv = Math.max(TUNE.AMBIENT_STREAK_MIN,
+        TUNE.AMBIENT_STREAK_INTERVAL * Math.pow(TUNE.AMBIENT_STREAK_RAMP, chapter));
+      streakTimer = iv * rand(0.5, 1.5);
+      // later chapters sometimes fire a little duet
+      if (chapter >= 2 && Math.random() < 0.25) spawnStreak(chapter);
+    }
+    for (let i = streaks.length - 1; i >= 0; i--) {
+      const s = streaks[i];
+      s.x += s.dx * s.speed * dt;
+      s.y += s.dy * s.speed * dt;
+      s.life += dt;
+      if (s.x < -250 || s.x > W + 250 || s.y > H + 250 || s.life > 6) streaks.splice(i, 1);
+    }
+  }
+
+  function drawStreaks(layer) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    for (const s of streaks) {
+      if (s.layer !== layer) continue;
+      const fade = Math.min(1, s.life * 4);
+      const tx = s.x - s.dx * s.len, ty = s.y - s.dy * s.len;
+      const g = ctx.createLinearGradient(s.x, s.y, tx, ty);
+      g.addColorStop(0, `rgba(${s.color},${s.alpha * fade})`);
+      g.addColorStop(1, `rgba(${s.color},0)`);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = s.w;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tx, ty); ctx.stroke();
+      glow(ctx, s.x, s.y, s.w * 5, `rgba(${s.color},0.8)`, s.alpha * fade * 0.5);
+    }
+    ctx.restore();
   }
 
   function drawScene(idx, t, alpha) {
@@ -581,30 +843,51 @@ const Background = (() => {
     ctx.restore();
   }
 
+  // far layer: tiny twinkles, slow sideways parallax drift
   function drawTwinkles(t) {
+    const drift = t * TUNE.PARALLAX_FAR_DRIFT * DRIFT;
     ctx.save();
     for (const s of twinkles) {
       const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.sp * DRIFT + s.ph));
+      const x = (((s.x + drift) % W) + W) % W;
       ctx.globalAlpha = a;
       ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, s.y, s.r, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // mid layer: larger soft-glow stars drifting faster (parallax depth)
+  function drawMidStars(t) {
+    const drift = t * TUNE.PARALLAX_MID_DRIFT * DRIFT;
+    ctx.save();
+    for (const s of midStars) {
+      const x = (((s.x + drift) % W) + W) % W;
+      const a = 0.35 + 0.25 * Math.sin(t * 0.9 + s.ph);
+      glow(ctx, x, s.y, s.r * 4, `rgba(${s.c},0.9)`, a * 0.5);
+      ctx.globalAlpha = a + 0.25;
+      ctx.fillStyle = `rgba(${s.c},1)`;
+      ctx.beginPath(); ctx.arc(x, s.y, s.r * 0.75, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
 
   return {
-    rebuild,
+    rebuild, update,
     draw(t, sceneIdx, prevIdx, fade) {   // fade: 0..1 crossfade progress
       if (fade < 1) drawScene(prevIdx, t, 1);
       drawScene(sceneIdx, t, fade);
       drawTwinkles(t);
+      drawStreaks(0);        // far ambient streaks behind mid layer
+      drawMidStars(t);
+      drawStreaks(1);        // mid streaks in front of mid stars
     },
   };
 })();
 
-/* ==================== [5] EFFECTS (the juice) ==================== */
+/* ==================== [5] EFFECTS & STAR DUST ==================== */
 const particles = [];   // {x,y,vx,vy,life,maxLife,size,color,shape,rot,vr}
 const popups = [];      // floating score text
+const motes = [];       // star-dust motes homing to the HUD counter
 let shake = 0, shakeX = 0, shakeY = 0;
 let flash = { a: 0, color: "255,255,255" };
 
@@ -629,6 +912,59 @@ function addPopup(x, y, text, color, big = false) {
   popups.push({ x, y, text, color, life: 0, maxLife: 0.9, big });
 }
 
+/* ---- star dust motes: scatter briefly, then home to the HUD ---- */
+function spawnDust(x, y, count) {
+  // over the cap, grant instantly so busy screens never lag
+  const room = TUNE.MOTE_CAP - motes.length;
+  if (room <= 0) { Game.addDust(count); return; }
+  const spawn = Math.min(count, room);
+  if (spawn < count) Game.addDust(count - spawn);
+  const rect = ui.dustChip.getBoundingClientRect();
+  const tx = rect.left + rect.width / 2, ty = rect.top + rect.height / 2;
+  for (let i = 0; i < spawn; i++) {
+    const a = rand(0, TAU), sp = rand(40, 170);
+    motes.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30,
+      t: 0, tx, ty, ph: rand(0, TAU),
+    });
+  }
+}
+function updateMotes(dt) {
+  const speedK = 1 + Game.upg.dustValue * TUNE.MOTE_SPEED_PER_LEVEL;
+  for (let i = motes.length - 1; i >= 0; i--) {
+    const m = motes[i];
+    m.t += dt;
+    if (m.t < TUNE.MOTE_SCATTER_TIME) {           // gentle scatter out
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      m.vx *= (1 - 3 * dt); m.vy *= (1 - 3 * dt);
+    } else {                                       // ease home to the HUD
+      const k = Math.min(1, (m.t - TUNE.MOTE_SCATTER_TIME) / 0.7);
+      const sp = TUNE.MOTE_HOME_SPEED * speedK * (0.25 + k);
+      const dx = m.tx - m.x, dy = m.ty - m.y;
+      const d = Math.hypot(dx, dy) || 1;
+      m.x += (dx / d) * sp * dt;
+      m.y += (dy / d) * sp * dt;
+      if (d < 18) {
+        motes.splice(i, 1);
+        Game.addDust(1);
+        Sfx.collect();
+      }
+    }
+  }
+}
+function drawMotes(t) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const m of motes) {
+    const tw = 0.7 + 0.3 * Math.sin(t * 9 + m.ph);
+    glow(ctx, m.x, m.y, 9 * SIZE_SCALE, "rgba(255,230,150,0.9)", 0.5 * tw);
+    ctx.fillStyle = `rgba(255,238,180,${0.95 * tw})`;
+    traceStar(ctx, m.x, m.y, 3.4 * SIZE_SCALE, 4, 0.42, t * 2 + m.ph);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function updateEffects(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -644,6 +980,7 @@ function updateEffects(dt) {
     p.life += dt;
     if (p.life >= p.maxLife) popups.splice(i, 1);
   }
+  updateMotes(dt);
   // springy shake decay
   if (shake > 0.05) {
     shakeX = rand(-shake, shake); shakeY = rand(-shake, shake);
@@ -700,6 +1037,7 @@ class Star {
     this.style = STAR_STYLE[type];
     this.r = this.style.r * SIZE_SCALE;
     this.dead = false;
+    this.claimed = false;          // an auto-shot beam is on its way
     this.age = 0;
     this.wobPh = rand(0, TAU);
     this.trail = [];
@@ -728,6 +1066,17 @@ class Star {
       this.baseX = this.x; this.baseY = this.y;
       this.wigglePh = rand(0, TAU);
     }
+  }
+
+  // rough seconds until this star leaves the screen (for auto-aim)
+  timeToExit() {
+    const vx = this.dx * this.speed, vy = this.dy * this.speed;
+    let t = Infinity;
+    if (vx > 0) t = Math.min(t, (W + this.r - this.x) / vx);
+    else if (vx < 0) t = Math.min(t, (-this.r - this.x) / vx);
+    if (vy > 0) t = Math.min(t, (H + this.r - this.y) / vy);
+    else if (vy < 0) t = Math.min(t, (-this.r - this.y) / vy);
+    return t;
   }
 
   update(dt) {
@@ -907,207 +1256,592 @@ class Star {
   }
 }
 
-/* ========================= [7] MASCOT ============================ */
-/* "Puff" — a round little cloud-cat who lives at the bottom and
-   reacts to everything. Built as a state machine so later passes
-   can add more animations (e.g. auto-shooting).                    */
+/* ========= [7] PLANET, MASCOT, HELPER & AUTO-SHOOTER ============= */
+
+/* ---- the mascot's little floating world -------------------------
+   Drifts slowly around the play area. Sometimes it "takes a break"
+   (slides away below) and the mascot free-floats in a space helmet
+   until it returns. k eases 0 (away) <-> 1 (here).                 */
+const Planet = {
+  x: 0, y: 0, r: 46,
+  tx: 0, ty: 0, retarget: 0,
+  present: true, k: 1,
+  awayT: 0,                       // countdown while on a break
+  sinceDip: 0,
+  init() {
+    this.x = this.tx = W * 0.5;
+    this.y = this.ty = H * 0.68;
+    this.present = true; this.k = 1; this.awayT = 0; this.sinceDip = 0;
+  },
+  dip(duration) {                 // slide away; mascot pops its helmet on
+    if (!this.present) return;
+    this.present = false;
+    this.awayT = duration;
+    this.sinceDip = 0;
+  },
+  update(dt, t) {
+    this.r = TUNE.PLANET_R * SIZE_SCALE;
+    // ease presence in/out
+    const target = this.present ? 1 : 0;
+    const rate = dt / TUNE.PLANET_SWAP_TIME;
+    this.k = clamp(this.k + (target > this.k ? rate : -rate), 0, 1);
+    if (!this.present) {
+      this.awayT -= dt;
+      if (this.awayT <= 0) this.present = true;
+    } else {
+      this.sinceDip += dt;
+      if (this.sinceDip > TUNE.PLANET_DIP_EVERY) this.dip(TUNE.FLOAT_DURATION);
+    }
+    // slow wander between random targets in a comfy band
+    this.retarget -= dt;
+    if (this.retarget <= 0) {
+      this.tx = rand(W * 0.18, W * 0.82);
+      this.ty = rand(H * 0.45, H * 0.78);
+      this.retarget = TUNE.PLANET_RETARGET * rand(0.8, 1.3);
+    }
+    const dx = this.tx - this.x, dy = this.ty - this.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 4) {
+      const sp = Math.min(TUNE.PLANET_SPEED * SIZE_SCALE * DRIFT, d);
+      this.x += (dx / d) * sp * dt;
+      this.y += (dy / d) * sp * dt;
+    }
+  },
+  // where it's drawn right now (slides down + fades while away)
+  drawPos(t) {
+    const kE = easeInOut(this.k);
+    return {
+      x: this.x,
+      y: this.y + (1 - kE) * (H - this.y + this.r * 3) + Math.sin(t * 1.3) * 5 * DRIFT,
+      kE,
+    };
+  },
+  draw(t) {
+    const { x, y, kE } = this.drawPos(t);
+    if (kE <= 0.01) return;
+    const r = this.r;
+    ctx.save();
+    ctx.globalAlpha = kE;
+    glow(ctx, x, y, r * 2.6, "rgba(180,230,255,0.5)", 0.55);
+    // ring (back half)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.28);
+    ctx.strokeStyle = "rgba(255,200,235,0.55)";
+    ctx.lineWidth = r * 0.14;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.55, r * 0.42, 0, Math.PI, TAU); ctx.stroke();
+    ctx.restore();
+    // body: minty pastel world
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.2, x, y, r);
+    g.addColorStop(0, "#c8f4e4");
+    g.addColorStop(0.6, "#8fd8c9");
+    g.addColorStop(1, "#5fb3b0");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    // soft terminator shadow
+    ctx.fillStyle = "rgba(30,40,90,0.18)";
+    ctx.beginPath(); ctx.arc(x + r * 0.28, y + r * 0.22, r * 0.92, 0, TAU); ctx.fill();
+    ctx.save();  // clip craters to the globe
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+    ctx.fillStyle = "rgba(80,150,140,0.5)";
+    ctx.beginPath(); ctx.ellipse(x - r * 0.4, y + r * 0.15, r * 0.2, r * 0.14, 0.3, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + r * 0.35, y - r * 0.3, r * 0.13, r * 0.09, -0.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.5, r * 0.11, r * 0.08, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+    // shine
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.beginPath(); ctx.ellipse(x - r * 0.4, y - r * 0.45, r * 0.22, r * 0.12, -0.7, 0, TAU); ctx.fill();
+    // ring (front half)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.28);
+    ctx.strokeStyle = "rgba(255,215,245,0.85)";
+    ctx.lineWidth = r * 0.16;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.55, r * 0.42, 0, 0, Math.PI); ctx.stroke();
+    ctx.restore();
+    // tiny orbiting sparkle
+    const oa = t * 0.9;
+    const ox = x + Math.cos(oa) * r * 1.55, oy = y + Math.sin(oa) * r * 0.42 - r * 0.05;
+    ctx.fillStyle = "#fff3c9";
+    traceStar(ctx, ox, oy, r * 0.1, 4, 0.45, t); ctx.fill();
+    ctx.restore();
+  },
+};
+
+/* ---- "Puff" the mascot ------------------------------------------
+   A polished chibi star-kitten. Stands on the planet; when the
+   planet is away it floats in a bubble space-helmet and paddles.
+   State machine (idle/cheer/scared/sad/celebrate/gameover) plus an
+   aim/recoil overlay for the auto-shooter — more anims can stack.  */
 const Mascot = {
-  x: 0, y: 0, homeX: 0.5,       // homeX = fraction of screen width
-  wanderDir: 1, wanderT: 0,
-  state: "idle",                 // idle | cheer | scared | sad | celebrate | gameover
-  stateT: 0, stateDur: 0,
-  hopV: 0, hopY: 0,              // little physics hop
+  x: 0, y: 0, r: 32,
+  state: "idle", stateT: 0, stateDur: 0,
+  hopV: 0, hopY: 0,
   blinkT: rand(1, 4), blink: 0,
-  r: 30,
+  floatX: 0.5, floatY: 0.45, floatPh: rand(0, TAU),   // free-float wander
+  aimT: 0, aimDir: 1, recoilT: 0,                     // auto-shoot overlay
 
   setState(s, dur) {
-    // priority so a celebration isn't stomped by a cheer
     const prio = { idle: 0, cheer: 1, scared: 2, sad: 3, celebrate: 4, gameover: 5 };
     if (prio[s] < prio[this.state] && this.stateT < this.stateDur) return;
     this.state = s; this.stateT = 0; this.stateDur = dur;
   },
-
   cheer()     { this.setState("cheer", 0.55); this.hopV = -260; },
   sad()       { this.setState("sad", 1.4); },
   celebrate() {
     this.setState("celebrate", 1.6); this.hopV = -360;
-    // it throws confetti + hearts!
     burstParticles(this.x, this.y - 40, ["#ffb3d9", "#ff7eb0"], 10, 180, ["heart"]);
     burstParticles(this.x, this.y - 40, ["#a8ffd8", "#ffe9a8", "#a8b4ff"], 16, 240, ["confetti"]);
   },
+  aimAt(x) { this.aimT = TUNE.AUTO_WINDUP + 0.12; this.aimDir = x >= this.x ? 1 : -1; },
+  recoil() { this.recoilT = 0.25; this.hopV = Math.min(this.hopV, -110); },
+
+  // helmet on when planet is away (kE small). 0 = no helmet.
+  get helmetK() { return 1 - easeInOut(Planet.k); },
 
   update(dt, t, bombOnScreen) {
-    this.r = 30 * SIZE_SCALE;
+    this.r = 32 * SIZE_SCALE;
     this.stateT += dt;
     if (this.stateT >= this.stateDur && this.state !== "idle" && this.state !== "gameover") {
       this.state = "idle";
     }
-    // scared is ambient: kicks in whenever a bomb is visible
     if (bombOnScreen && (this.state === "idle" || this.state === "cheer")) {
       this.state = "scared"; this.stateT = 0; this.stateDur = 0.3;
     }
     if (this.state === "scared" && bombOnScreen) this.stateDur = this.stateT + 0.3;
 
-    // gentle wander along the bottom (pauses while scared/sad)
-    this.wanderT -= dt;
-    if (this.wanderT <= 0) { this.wanderDir *= Math.random() < 0.6 ? -1 : 1; this.wanderT = rand(2, 5); }
-    if (this.state === "idle" || this.state === "cheer") {
-      this.homeX += this.wanderDir * 0.018 * dt * DRIFT;
-      this.homeX = clamp(this.homeX, 0.12, 0.88);
-    }
-    this.x = this.homeX * W;
-    // hop physics with squash-and-stretch
+    // free-float wander point drifts lazily around the upper-middle
+    this.floatX = 0.5 + Math.sin(t * 0.17 + this.floatPh) * 0.3;
+    this.floatY = 0.42 + Math.sin(t * 0.23 + this.floatPh * 2) * 0.16;
+
+    // anchor: on planet top <-> floating point, eased by planet presence
+    const p = Planet.drawPos(t);
+    const standX = p.x, standY = p.y - Planet.r - this.r * 0.78;
+    const fx = this.floatX * W, fy = this.floatY * H + Math.sin(t * 1.1) * 10 * DRIFT;
+    const kE = p.kE;
+    const ax = lerp(fx, standX, kE);
+    const ay = lerp(fy, standY, kE);
+
+    // hop physics with squash-and-stretch (relative to anchor)
     this.hopV += 1400 * dt;
     this.hopY = Math.min(0, this.hopY + this.hopV * dt);
     if (this.hopY === 0) this.hopV = 0;
-    this.y = H - 34 * SIZE_SCALE + this.hopY;
+    this.x = ax;
+    this.y = ay + this.hopY;
 
     this.blinkT -= dt;
     if (this.blinkT <= 0) { this.blink = 0.13; this.blinkT = rand(2, 5); }
     if (this.blink > 0) this.blink -= dt;
+    if (this.aimT > 0) this.aimT -= dt;
+    if (this.recoilT > 0) this.recoilT -= dt;
+  },
+
+  draw(t) { drawCreature(ctx, t, this, this.r, "#e6dcff", "#c9b8f5", true); },
+};
+
+/* ---- Extra Helper: a mini mint buddy, always in its bubble ------ */
+const Helper = {
+  x: 0, y: 0, r: 20,
+  ph: rand(0, TAU),
+  hopV: 0, hopY: 0,
+  blinkT: rand(1, 4), blink: 0,
+  aimT: 0, aimDir: 1, recoilT: 0,
+  state: "idle", stateT: 0, stateDur: 0,   // minimal: idle/cheer only
+  get helmetK() { return 1; },             // always floating in its bubble
+  get active() { return Game.upg.helper > 0; },
+  aimAt(x) { this.aimT = TUNE.AUTO_WINDUP + 0.12; this.aimDir = x >= this.x ? 1 : -1; },
+  recoil() { this.recoilT = 0.25; },
+  update(dt, t) {
+    this.r = 20 * SIZE_SCALE;
+    // bobs around the upper part of the sky, opposite side from Puff
+    this.x = W * (0.5 - Math.sin(t * 0.13 + this.ph) * 0.34);
+    this.y = H * (0.26 + Math.sin(t * 0.21 + this.ph * 2) * 0.1) + Math.sin(t * 1.4) * 8 * DRIFT;
+    this.blinkT -= dt;
+    if (this.blinkT <= 0) { this.blink = 0.13; this.blinkT = rand(2, 5); }
+    if (this.blink > 0) this.blink -= dt;
+    if (this.aimT > 0) this.aimT -= dt;
+    if (this.recoilT > 0) this.recoilT -= dt;
+  },
+  draw(t) {
+    if (!this.active) return;
+    drawCreature(ctx, t + 3, this, this.r, "#c9f2df", "#93d9bd", false);
+  },
+};
+
+/* ---- shared chibi-creature renderer -----------------------------
+   Draws a cute round critter with ears, arms, feet, expressive
+   eyes, blush and (optionally) a glass space helmet. `who` supplies
+   state/blink/aim fields (Mascot or Helper).                        */
+function drawCreature(c, t, who, r, bodyCol, edgeCol, isMascot) {
+  const s = who.state || "idle";
+  const helmetK = who.helmetK;
+  const standing = helmetK < 0.5;
+  let sx = 1, sy = 1, tilt = 0, dy = 0;
+
+  if (s === "idle") { sy = 1 + Math.sin(t * 2.4) * 0.045; sx = 1 - Math.sin(t * 2.4) * 0.035; }
+  if (s === "cheer" || s === "celebrate") {
+    const v = who.hopV || 0;
+    sy = clamp(1 - v / 900, 0.75, 1.35); sx = 2 - sy;
+  }
+  if (s === "scared") { sy = 0.78; sx = 1.18; dy = r * 0.18; tilt = Math.sin(t * 30) * 0.03; }
+  if (s === "sad" || s === "gameover") { sy = 0.9; sx = 1.06; tilt = Math.sin(t * 3.2) * 0.12; dy = r * 0.1; }
+  if (helmetK > 0.5) tilt += Math.sin(t * 1.5) * 0.07;          // floaty sway
+  if (who.recoilT > 0) { tilt -= who.aimDir * who.recoilT * 0.8; }
+  const aiming = who.aimT > 0 && s !== "scared" && s !== "sad" && s !== "gameover";
+  if (aiming) tilt += who.aimDir * 0.1;
+
+  c.save();
+  c.translate(who.x, who.y + dy);
+  c.rotate(tilt);
+  c.scale(sx, sy);
+
+  glow(c, 0, 0, r * 2.3, "rgba(210,200,255,0.4)", 0.5);
+
+  const line = "#4a3b60";
+  c.lineJoin = "round"; c.lineCap = "round";
+
+  // --- ears (behind head) ---
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(side * r * 0.34, -r * 0.62);
+    c.quadraticCurveTo(side * r * 0.72, -r * 1.34, side * r * 0.84, -r * 0.5);
+    c.quadraticCurveTo(side * r * 0.62, -r * 0.62, side * r * 0.34, -r * 0.62);
+    c.closePath();
+    c.fillStyle = bodyCol; c.fill();
+    c.strokeStyle = edgeCol; c.lineWidth = r * 0.09; c.stroke();
+    c.fillStyle = "#f7b8d8";
+    c.beginPath();
+    c.moveTo(side * r * 0.45, -r * 0.66);
+    c.quadraticCurveTo(side * r * 0.64, -r * 1.1, side * r * 0.7, -r * 0.6);
+    c.closePath(); c.fill();
+  }
+
+  // --- feet (only while standing on the planet) ---
+  if (standing && isMascot) {
+    c.fillStyle = bodyCol; c.strokeStyle = edgeCol; c.lineWidth = r * 0.07;
+    for (const side of [-1, 1]) {
+      c.beginPath(); c.ellipse(side * r * 0.36, r * 0.82, r * 0.2, r * 0.13, 0, 0, TAU);
+      c.fill(); c.stroke();
+    }
+  }
+
+  // --- body: soft egg shape ---
+  const bg = c.createRadialGradient(-r * 0.25, -r * 0.35, r * 0.2, 0, 0, r * 1.1);
+  bg.addColorStop(0, "#ffffff");
+  bg.addColorStop(0.35, bodyCol);
+  bg.addColorStop(1, edgeCol);
+  c.fillStyle = bg;
+  c.strokeStyle = edgeCol;
+  c.lineWidth = r * 0.08;
+  c.beginPath(); c.ellipse(0, 0, r * 0.84, r * 0.88, 0, 0, TAU); c.fill(); c.stroke();
+  // belly patch
+  c.fillStyle = "rgba(255,255,255,0.55)";
+  c.beginPath(); c.ellipse(0, r * 0.4, r * 0.42, r * 0.34, 0, 0, TAU); c.fill();
+
+  // --- arms: little round paws, posed per state ---
+  const armPos = (() => {
+    if (aiming) {
+      // one paw extended toward the target, the other tucked
+      return [
+        { x: who.aimDir * r * 0.95, y: -r * 0.15, rr: 0.17 },
+        { x: -who.aimDir * r * 0.6, y: r * 0.3, rr: 0.14 },
+      ];
+    }
+    if (s === "cheer" || s === "celebrate")
+      return [{ x: -r * 0.82, y: -r * 0.5, rr: 0.16 }, { x: r * 0.82, y: -r * 0.5, rr: 0.16 }];
+    if (s === "scared")
+      return [{ x: -r * 0.42, y: -r * 0.02, rr: 0.17 }, { x: r * 0.42, y: -r * 0.02, rr: 0.17 }];
+    if (s === "sad" || s === "gameover")
+      return [{ x: -r * 0.62, y: r * 0.42, rr: 0.14 }, { x: r * 0.62, y: r * 0.42, rr: 0.14 }];
+    if (helmetK > 0.5) {
+      // paddling through space!
+      const pd = Math.sin(t * 4.5), pd2 = Math.sin(t * 4.5 + Math.PI);
+      return [
+        { x: -r * (0.78 + pd * 0.12), y: r * (0.12 - pd * 0.2), rr: 0.15 },
+        { x: r * (0.78 + pd2 * 0.12), y: r * (0.12 - pd2 * 0.2), rr: 0.15 },
+      ];
+    }
+    return [{ x: -r * 0.78, y: r * 0.28, rr: 0.15 }, { x: r * 0.78, y: r * 0.28, rr: 0.15 }];
+  })();
+  c.fillStyle = bodyCol; c.strokeStyle = edgeCol; c.lineWidth = r * 0.07;
+  for (const a of armPos) {
+    c.beginPath(); c.arc(a.x, a.y, r * a.rr, 0, TAU); c.fill(); c.stroke();
+  }
+
+  // --- face ---
+  const ex = r * 0.3, ey = -r * 0.14;
+  const blinking = who.blink > 0;
+
+  function openEye(x, y, scale = 1, tiny = false) {
+    const er = r * 0.19 * scale;
+    if (tiny) {
+      c.fillStyle = "#fff";
+      c.beginPath(); c.arc(x, y, er, 0, TAU); c.fill();
+      c.fillStyle = line;
+      c.beginPath(); c.arc(x, y + er * 0.15, er * 0.45, 0, TAU); c.fill();
+      return;
+    }
+    c.fillStyle = line;
+    c.beginPath(); c.ellipse(x, y, er * 0.82, er, 0, 0, TAU); c.fill();
+    // big sparkly highlights
+    c.fillStyle = "#fff";
+    c.beginPath(); c.arc(x + er * 0.28, y - er * 0.32, er * 0.34, 0, TAU); c.fill();
+    c.beginPath(); c.arc(x - er * 0.25, y + er * 0.3, er * 0.15, 0, TAU); c.fill();
+  }
+
+  if (s === "cheer" || s === "celebrate") {
+    if (s === "celebrate") {
+      // star-struck sparkle eyes
+      c.fillStyle = "#ffb347";
+      traceStar(c, -ex, ey, r * 0.2, 5, 0.5, t * 3); c.fill();
+      traceStar(c, ex, ey, r * 0.2, 5, 0.5, t * 3); c.fill();
+    } else {
+      c.strokeStyle = line; c.lineWidth = r * 0.1;
+      for (const side of [-1, 1]) {
+        c.beginPath(); c.arc(side * ex, ey + r * 0.05, r * 0.15, Math.PI + 0.5, TAU - 0.5); c.stroke();
+      }
+    }
+    c.fillStyle = "#5b4a72";
+    c.beginPath(); c.arc(0, ey + r * 0.3, r * 0.17, 0, Math.PI); c.closePath(); c.fill();
+    c.fillStyle = "#f79ac0";
+    c.beginPath(); c.arc(0, ey + r * 0.38, r * 0.08, 0, TAU); c.fill();
+  } else if (s === "scared") {
+    openEye(-ex, ey, 1, true); openEye(ex, ey, 1, true);
+    c.strokeStyle = line; c.lineWidth = r * 0.08;
+    c.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const mx = -r * 0.18 + (i / 6) * r * 0.36;
+      const my = ey + r * 0.38 + (i % 2 ? -1 : 1) * r * 0.035;
+      i === 0 ? c.moveTo(mx, my) : c.lineTo(mx, my);
+    }
+    c.stroke();
+  } else if (s === "sad" || s === "gameover") {
+    c.strokeStyle = line; c.lineWidth = r * 0.1;
+    for (const side of [-1, 1]) {
+      c.beginPath(); c.arc(side * ex, ey + r * 0.1, r * 0.15, 0.35, Math.PI - 0.35); c.stroke();
+    }
+    c.fillStyle = "rgba(140,200,255,0.9)";
+    const tearT = ((who.stateT || 0) * 1.4) % 1;
+    c.beginPath(); c.arc(ex + r * 0.2, ey + r * 0.28 + tearT * r * 0.35, r * 0.07 * (1 - tearT * 0.4), 0, TAU); c.fill();
+    c.strokeStyle = line;
+    c.beginPath(); c.arc(0, ey + r * 0.52, r * 0.15, Math.PI + 0.45, TAU - 0.45); c.stroke();
+  } else if (aiming) {
+    // focused: one squinted eye, one locked-on, little "mm!" mouth
+    c.strokeStyle = line; c.lineWidth = r * 0.09;
+    c.beginPath();
+    c.moveTo(-who.aimDir * ex - r * 0.12, ey); c.lineTo(-who.aimDir * ex + r * 0.12, ey);
+    c.stroke();
+    openEye(who.aimDir * ex, ey, 1.05);
+    c.strokeStyle = line; c.lineWidth = r * 0.08;
+    c.beginPath(); c.moveTo(-r * 0.08, ey + r * 0.32); c.lineTo(r * 0.08, ey + r * 0.32); c.stroke();
+  } else {
+    // idle: big glossy eyes + tiny "ω" cat mouth
+    if (blinking) {
+      c.strokeStyle = line; c.lineWidth = r * 0.09;
+      c.beginPath(); c.moveTo(-ex - r * 0.13, ey); c.lineTo(-ex + r * 0.13, ey);
+      c.moveTo(ex - r * 0.13, ey); c.lineTo(ex + r * 0.13, ey); c.stroke();
+    } else {
+      openEye(-ex, ey); openEye(ex, ey);
+    }
+    c.strokeStyle = line; c.lineWidth = r * 0.08;
+    c.beginPath();
+    c.arc(-r * 0.07, ey + r * 0.3, r * 0.07, 0.15, Math.PI - 0.15);
+    c.stroke();
+    c.beginPath();
+    c.arc(r * 0.07, ey + r * 0.3, r * 0.07, 0.15, Math.PI - 0.15);
+    c.stroke();
+  }
+  // blush
+  c.fillStyle = "rgba(247,154,192,0.6)";
+  c.beginPath(); c.ellipse(-r * 0.56, ey + r * 0.24, r * 0.13, r * 0.085, 0, 0, TAU);
+  c.ellipse(r * 0.56, ey + r * 0.24, r * 0.13, r * 0.085, 0, 0, TAU); c.fill();
+
+  // star clip on the ear
+  traceStar(c, r * 0.52, -r * 0.95, r * 0.16, 5, 0.5, 0.3);
+  c.fillStyle = "#ffe9a8"; c.fill();
+
+  // --- glass space helmet (fades in while floating) ---
+  if (helmetK > 0.02) {
+    c.save();
+    c.globalAlpha = helmetK;
+    const hr = r * 1.12;
+    c.beginPath(); c.arc(0, -r * 0.18, hr, 0, TAU);
+    c.fillStyle = "rgba(200,235,255,0.14)"; c.fill();
+    c.strokeStyle = "rgba(235,248,255,0.85)";
+    c.lineWidth = r * 0.09;
+    c.stroke();
+    // collar
+    c.fillStyle = "rgba(235,248,255,0.9)";
+    c.beginPath(); c.ellipse(0, -r * 0.18 + hr * 0.94, hr * 0.42, r * 0.1, 0, 0, TAU); c.fill();
+    // shine
+    c.strokeStyle = "rgba(255,255,255,0.8)";
+    c.lineWidth = r * 0.07;
+    c.beginPath(); c.arc(0, -r * 0.18, hr * 0.78, -2.2, -1.45); c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+
+/* ---- AUTO-SHOOTER -----------------------------------------------
+   The mascot fires homing sparkle beams at gameplay stars.
+   Design rules (see TUNE):
+   • NEVER targets bombs.
+   • Prefers the star closest to escaping (life/combo protector).
+   • Fast stars need Smart Targeting lvl 2; golden needs lvl 3.
+   • Base rate does NOT scale with chapters — un-upgraded it falls
+     behind on purpose, so clicking always matters.
+   Auto-pops score with the current multiplier but do NOT raise the
+   streak: the helper protects your combo, it doesn't build it.     */
+const beams = [];        // {x,y,tgt,trail:[]}
+const pendingShots = []; // windup delay so the aim pose reads
+
+const Auto = {
+  cooldown: 3, helperCooldown: 5,
+  get spm() { return TUNE.AUTO_BASE_SPM + Game.upg.fireRate * TUNE.AUTO_SPM_PER_LEVEL; },
+
+  pickTarget() {
+    const tier = Game.upg.targeting;
+    const minLead = tier >= 1 ? TUNE.AUTO_MIN_LEAD_SMART : TUNE.AUTO_MIN_LEAD_BASE;
+    let best = null, bestT = Infinity;
+    for (const s of stars) {
+      if (s.dead || s.claimed || s.telegraph > 0 || !s.entered) continue;
+      if (s.type === "bomb") continue;                    // NEVER the bomb
+      if (s.type === "fast" && tier < 2) continue;
+      if (s.type === "golden" && tier < 3) continue;
+      const tte = s.timeToExit();
+      if (tte < minLead) continue;                        // too late to react
+      if (s.type === "golden") return s;                  // jackpot: always
+      if (tte < bestT) { bestT = tte; best = s; }
+    }
+    return best;
+  },
+
+  fireFrom(who, tgt) {
+    tgt.claimed = true;
+    who.aimAt(tgt.x);
+    pendingShots.push({ delay: TUNE.AUTO_WINDUP, who, tgt });
+  },
+
+  update(dt) {
+    if (Game.mode !== "playing") return;
+    this.cooldown -= dt;
+    if (this.cooldown <= 0) {
+      const tgt = this.pickTarget();
+      if (tgt) { this.fireFrom(Mascot, tgt); this.cooldown = 60 / this.spm; }
+      else this.cooldown = 0.12;                 // re-check again soon
+    }
+    if (Helper.active) {
+      this.helperCooldown -= dt;
+      if (this.helperCooldown <= 0) {
+        const tgt = this.pickTarget();
+        if (tgt) { this.fireFrom(Helper, tgt); this.helperCooldown = 60 / (this.spm * TUNE.HELPER_RATE_FACTOR); }
+        else this.helperCooldown = 0.18;
+      }
+    }
+    // windup -> actually launch the beam
+    for (let i = pendingShots.length - 1; i >= 0; i--) {
+      const p = pendingShots[i];
+      p.delay -= dt;
+      if (p.tgt.dead) { p.tgt.claimed = false; pendingShots.splice(i, 1); continue; }
+      if (p.delay <= 0) {
+        pendingShots.splice(i, 1);
+        p.who.recoil();
+        Sfx.pew();
+        beams.push({
+          x: p.who.x + p.who.aimDir * p.who.r * 0.9,
+          y: p.who.y - p.who.r * 0.2,
+          tgt: p.tgt, trail: [],
+        });
+      }
+    }
+    // homing sparkle beams
+    for (let i = beams.length - 1; i >= 0; i--) {
+      const b = beams[i];
+      if (b.tgt.dead) {           // someone else got it — fizzle sweetly
+        burstParticles(b.x, b.y, ["#a8ffd8", "#fff"], 4, 70, ["dot"]);
+        beams.splice(i, 1);
+        continue;
+      }
+      const dx = b.tgt.x - b.x, dy = b.tgt.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const sp = TUNE.AUTO_BEAM_SPEED * SIZE_SCALE;
+      b.x += (dx / d) * sp * dt;
+      b.y += (dy / d) * sp * dt;
+      b.trail.unshift({ x: b.x, y: b.y });
+      if (b.trail.length > 8) b.trail.pop();
+      if (d < Math.max(10, b.tgt.r * 0.8)) {
+        beams.splice(i, 1);
+        Game.autoPop(b.tgt);
+      }
+    }
   },
 
   draw(t) {
-    const r = this.r, s = this.state;
-    let sx = 1, sy = 1, tilt = 0, dy = 0;
-
-    if (s === "idle") { sy = 1 + Math.sin(t * 2.4) * 0.04; sx = 1 - Math.sin(t * 2.4) * 0.03; }
-    if (s === "cheer" || s === "celebrate") {
-      // stretch while rising, squash on land
-      const v = this.hopV;
-      sy = clamp(1 - v / 900, 0.75, 1.35); sx = 2 - sy;
-    }
-    if (s === "scared") { sy = 0.78; sx = 1.18; dy = r * 0.18; tilt = Math.sin(t * 30) * 0.03; }
-    if (s === "sad" || s === "gameover") { sy = 0.9; sx = 1.06; tilt = Math.sin(t * 3.2) * 0.12; dy = r * 0.1; }
-
     ctx.save();
-    ctx.translate(this.x, this.y + dy);
-    ctx.rotate(tilt);
-    ctx.scale(sx, sy);
-
-    // soft shadow under
-    ctx.fillStyle = "rgba(0,0,10,0.28)";
-    ctx.beginPath(); ctx.ellipse(0, r * 0.95 - this.hopY * 0.3, r * (1.05 + this.hopY * 0.001), r * 0.2, 0, 0, TAU); ctx.fill();
-
-    glow(ctx, 0, 0, r * 2.4, "rgba(200,190,255,0.4)", 0.5);
-
-    // body: round lilac puff with tiny ears
-    ctx.fillStyle = "#cfc4f5";
-    ctx.strokeStyle = "#b3a3ec";
-    ctx.lineWidth = r * 0.12;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
-    // ears
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(side * r * 0.42, -r * 0.82);
-      ctx.quadraticCurveTo(side * r * 0.78, -r * 1.42, side * r * 0.86, -r * 0.62);
-      ctx.closePath();
-      ctx.fillStyle = "#cfc4f5"; ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#f4c6e2";
-      ctx.beginPath();
-      ctx.moveTo(side * r * 0.5, -r * 0.8);
-      ctx.quadraticCurveTo(side * r * 0.7, -r * 1.15, side * r * 0.74, -r * 0.68);
-      ctx.closePath(); ctx.fill();
-    }
-    // tiny star clip on its head
-    traceStar(ctx, r * 0.02, -r * 1.02, r * 0.2, 5, 0.5, 0.2);
-    ctx.fillStyle = "#ffe9a8"; ctx.fill();
-
-    // face by state
-    const ex = r * 0.34, ey = -r * 0.08;
-    const blinking = this.blink > 0;
+    ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
-    if (s === "cheer" || s === "celebrate") {
-      // happy ^ ^ eyes + open smile
-      ctx.strokeStyle = "#4a3b60"; ctx.lineWidth = r * 0.1;
-      for (const side of [-1, 1]) {
+    for (const b of beams) {
+      for (let i = 0; i < b.trail.length - 1; i++) {
+        const k = 1 - i / b.trail.length;
+        ctx.strokeStyle = `rgba(168,255,216,${0.5 * k})`;
+        ctx.lineWidth = 5 * SIZE_SCALE * k;
         ctx.beginPath();
-        ctx.arc(side * ex, ey, r * 0.16, Math.PI + 0.5, TAU - 0.5);
+        ctx.moveTo(b.trail[i].x, b.trail[i].y);
+        ctx.lineTo(b.trail[i + 1].x, b.trail[i + 1].y);
         ctx.stroke();
       }
-      ctx.fillStyle = "#5b4a72";
-      ctx.beginPath(); ctx.arc(0, ey + r * 0.32, r * 0.18, 0, Math.PI); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#f79ac0";
-      ctx.beginPath(); ctx.arc(0, ey + r * 0.42, r * 0.09, 0, TAU); ctx.fill();
-    } else if (s === "scared") {
-      // wide worried eyes + wavy mouth + paws up
-      ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.arc(-ex, ey, r * 0.17, 0, TAU); ctx.arc(ex, ey, r * 0.17, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#4a3b60";
-      ctx.beginPath(); ctx.arc(-ex, ey + r * 0.03, r * 0.08, 0, TAU); ctx.arc(ex, ey + r * 0.03, r * 0.08, 0, TAU); ctx.fill();
-      ctx.strokeStyle = "#4a3b60"; ctx.lineWidth = r * 0.08;
-      ctx.beginPath();
-      for (let i = 0; i <= 6; i++) {
-        const mx = -r * 0.2 + (i / 6) * r * 0.4;
-        const my = ey + r * 0.36 + (i % 2 ? -1 : 1) * r * 0.035;
-        i === 0 ? ctx.moveTo(mx, my) : ctx.lineTo(mx, my);
-      }
-      ctx.stroke();
-      // paws covering
-      ctx.fillStyle = "#cfc4f5"; ctx.strokeStyle = "#b3a3ec"; ctx.lineWidth = r * 0.08;
-      ctx.beginPath(); ctx.arc(-ex, ey + r * 0.28, r * 0.16, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(ex, ey + r * 0.28, r * 0.16, 0, TAU); ctx.fill(); ctx.stroke();
-    } else if (s === "sad" || s === "gameover") {
-      // droopy eyes with a tear + wobbly frown
-      ctx.strokeStyle = "#4a3b60"; ctx.lineWidth = r * 0.1;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.arc(side * ex, ey + r * 0.06, r * 0.15, 0.35, Math.PI - 0.35);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "rgba(140,200,255,0.9)";
-      const tearT = (this.stateT * 1.4) % 1;
-      ctx.beginPath(); ctx.arc(ex + r * 0.2, ey + r * 0.24 + tearT * r * 0.35, r * 0.07 * (1 - tearT * 0.4), 0, TAU); ctx.fill();
-      ctx.strokeStyle = "#4a3b60";
-      ctx.beginPath(); ctx.arc(0, ey + r * 0.52, r * 0.16, Math.PI + 0.45, TAU - 0.45); ctx.stroke();
-    } else {
-      // idle: big sparkly round eyes (or blink lines)
-      if (blinking) {
-        ctx.strokeStyle = "#4a3b60"; ctx.lineWidth = r * 0.09;
-        ctx.beginPath(); ctx.moveTo(-ex - r * 0.12, ey); ctx.lineTo(-ex + r * 0.12, ey);
-        ctx.moveTo(ex - r * 0.12, ey); ctx.lineTo(ex + r * 0.12, ey); ctx.stroke();
-      } else {
-        ctx.fillStyle = "#4a3b60";
-        ctx.beginPath(); ctx.arc(-ex, ey, r * 0.15, 0, TAU); ctx.arc(ex, ey, r * 0.15, 0, TAU); ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.beginPath(); ctx.arc(-ex + r * 0.05, ey - r * 0.05, r * 0.055, 0, TAU);
-        ctx.arc(ex + r * 0.05, ey - r * 0.05, r * 0.055, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.arc(-ex - r * 0.04, ey + r * 0.04, r * 0.025, 0, TAU);
-        ctx.arc(ex - r * 0.04, ey + r * 0.04, r * 0.025, 0, TAU); ctx.fill();
-      }
-      ctx.strokeStyle = "#4a3b60"; ctx.lineWidth = r * 0.08;
-      ctx.beginPath(); ctx.arc(0, ey + r * 0.3, r * 0.12, 0.35, Math.PI - 0.35); ctx.stroke();
+      glow(ctx, b.x, b.y, 14 * SIZE_SCALE, "rgba(190,255,225,0.95)", 0.8);
+      ctx.fillStyle = "#eafff4";
+      traceStar(ctx, b.x, b.y, 5 * SIZE_SCALE, 4, 0.45, t * 6);
+      ctx.fill();
     }
-    // blush always (except scared paws cover it a bit — fine)
-    ctx.fillStyle = "rgba(247,154,192,0.55)";
-    ctx.beginPath(); ctx.ellipse(-r * 0.62, r * 0.12, r * 0.14, r * 0.09, 0, 0, TAU);
-    ctx.ellipse(r * 0.62, r * 0.12, r * 0.14, r * 0.09, 0, 0, TAU); ctx.fill();
     ctx.restore();
   },
 };
 
-/* ========================= [8] GAME STATE ======================== */
+/* ==================== [8] GAME STATE & SHOP ====================== */
 const $ = (id) => document.getElementById(id);
 const ui = {
   hud: $("hud"), chapterWrap: $("chapter-wrap"),
-  score: $("score"), best: $("best"), combo: $("combo"),
+  score: $("score"), best: $("best"), combo: $("combo"), dust: $("dust"),
   scoreChip: $("score-chip"), comboChip: $("combo-chip"), livesChip: $("lives-chip"),
+  dustChip: $("dust-chip"),
   chapterLabel: $("chapter-label"), chapterFill: $("chapter-fill"),
   toast: $("chapter-toast"),
   startOverlay: $("start-overlay"), gameoverOverlay: $("gameover-overlay"),
   finalScore: $("final-score"), finalBest: $("final-best"), newBest: $("new-best"),
-  muteBtn: $("mute-btn"),
+  muteBtn: $("mute-btn"), shopBtn: $("shop-btn"),
+  shopOverlay: $("shop-overlay"), shopItems: $("shop-items"),
+  shopDustCount: $("shop-dust-count"), shopClose: $("shop-close"),
+  resetBtn: $("reset-progress"),
 };
+
+/* ---- persistence: dust + upgrades survive runs and reloads ----- */
+function loadProgress() {
+  const dust = parseInt(localStorage.getItem("starPopper.dust") || "0", 10) || 0;
+  let upg = { fireRate: 0, dustValue: 0, targeting: 0, clickPower: 0, helper: 0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem("starPopper.upg") || "{}");
+    for (const k in upg) if (typeof saved[k] === "number") upg[k] = clamp(saved[k], 0, UPGRADES[k].maxLevel);
+  } catch (e) { /* corrupted save — start fresh */ }
+  return { dust, upg };
+}
+function saveProgress() {
+  localStorage.setItem("starPopper.dust", String(Game.dust));
+  localStorage.setItem("starPopper.upg", JSON.stringify(Game.upg));
+}
 
 const Game = {
   mode: "menu",            // menu | playing | gameover
+  paused: false,           // true while the shop is open
   score: 0,
   best: parseInt(localStorage.getItem("starPopper.best") || "0", 10),
+  dust: 0, upg: null,      // filled from loadProgress() below
   lives: TUNE.MAX_LIVES,
   streak: 0, mult: 1,
-  chapter: 0,              // 0-based; scene = chapter % CHAPTERS.length
+  chapter: 0,
   chapterProgress: 0, chapterNeed: TUNE.CHAPTER_POINTS_BASE,
-  prevScene: 0, sceneFade: 1,     // background crossfade
+  prevScene: 0, sceneFade: 1,
   spawnTimer: 1.2, lastGoldenAt: -99,
   time: 0,
 
@@ -1134,11 +1868,15 @@ const Game = {
     this.prevScene = 0; this.sceneFade = 1;
     this.spawnTimer = 0.8; this.lastGoldenAt = -99;
     stars.length = 0; particles.length = 0; popups.length = 0;
+    beams.length = 0; pendingShots.length = 0;
+    Auto.cooldown = 60 / Auto.spm; Auto.helperCooldown = 4;
+    Planet.init();
     Mascot.state = "idle"; Mascot.stateT = 0; Mascot.stateDur = 0;
     ui.startOverlay.classList.add("hidden");
     ui.gameoverOverlay.classList.add("hidden");
     ui.hud.classList.add("show"); ui.chapterWrap.classList.add("show");
     this.syncHud(); this.updateChapterLabel();
+    ui.chapterFill.style.width = "0%";
   },
 
   pickType() {
@@ -1151,6 +1889,12 @@ const Game = {
   },
 
   spawn() { stars.push(new Star(this.pickType(), this.speedMult)); },
+
+  dustFor(star) {
+    const base = star.type === "golden" ? TUNE.DUST_GOLDEN
+               : star.type === "fast"   ? TUNE.DUST_FAST : TUNE.DUST_NORMAL;
+    return base + this.upg.dustValue * TUNE.DUST_BONUS_PER_LEVEL;
+  },
 
   onPop(star) {
     let pts, popupColor;
@@ -1182,6 +1926,33 @@ const Game = {
     const gained = pts * this.mult;
     this.score += gained;
     addPopup(star.x, star.y, "+" + gained, popupColor, star.type === "golden");
+    spawnDust(star.x, star.y, this.dustFor(star));
+    this.addProgress(gained);
+    this.syncHud(true);
+  },
+
+  // the mascot's auto-shot burst: scores with the current multiplier
+  // but does NOT advance the streak — it protects combos, not builds them
+  autoPop(star) {
+    if (star.dead) return;
+    star.dead = true;
+    const golden = star.type === "golden";
+    const pts = golden ? TUNE.POINTS_GOLDEN
+              : star.type === "fast" ? TUNE.POINTS_FAST : TUNE.POINTS_NORMAL;
+    const gained = pts * this.mult;
+    this.score += gained;
+    if (golden) {
+      Sfx.golden();
+      addFlash("255,225,150", REDUCED ? 0.15 : 0.32);
+      addShake(TUNE.SHAKE_GOLDEN);
+      burstParticles(star.x, star.y, ["#ffd76e", "#fff3c9", "#ffb347", "#fff"], TUNE.PARTICLES_GOLDEN, 320, ["star", "dot"]);
+      Mascot.celebrate();
+    } else {
+      Sfx.autoPop();
+      burstParticles(star.x, star.y, ["#a8ffd8", "#d7fff0", "#fff"], Math.ceil(TUNE.PARTICLES_PER_POP * 0.6), 200, ["dot", "star"]);
+    }
+    addPopup(star.x, star.y, "+" + gained, golden ? "#ffd76e" : "#a8ffd8", golden);
+    spawnDust(star.x, star.y, this.dustFor(star));
     this.addProgress(gained);
     this.syncHud(true);
   },
@@ -1221,6 +1992,15 @@ const Game = {
     if (this.lives <= 0) this.gameOver();
   },
 
+  addDust(n) {
+    this.dust += n;
+    saveProgress();
+    ui.dust.textContent = this.dust;
+    ui.dustChip.classList.remove("pop"); void ui.dustChip.offsetWidth;
+    ui.dustChip.classList.add("pop");
+    this.refreshShopBtn();
+  },
+
   addProgress(pts) {
     this.chapterProgress += pts;
     while (this.chapterProgress >= this.chapterNeed) {
@@ -1234,9 +2014,11 @@ const Game = {
     this.prevScene = this.chapter % CHAPTERS.length;
     this.chapter++;
     this.chapterNeed = Math.round(TUNE.CHAPTER_POINTS_BASE * Math.pow(TUNE.CHAPTER_POINTS_GROWTH, this.chapter));
-    this.sceneFade = 0;                        // start background crossfade
+    this.sceneFade = 0;
     Sfx.levelUp();
-    addFlash("230,225,255", REDUCED ? 0.1 : 0.22);   // soft wash, not a cut
+    addFlash("230,225,255", REDUCED ? 0.1 : 0.22);
+    // the planet takes a little break each chapter — helmet time!
+    Planet.dip(TUNE.FLOAT_DURATION);
     const scene = CHAPTERS[this.chapter % CHAPTERS.length];
     ui.toast.querySelector(".ch-num").textContent = "Chapter " + (this.chapter + 1);
     ui.toast.querySelector(".ch-name").textContent = scene.name;
@@ -1254,6 +2036,7 @@ const Game = {
     this.mode = "gameover";
     Mascot.state = "gameover"; Mascot.stateT = 0; Mascot.stateDur = 1e9;
     Sfx.gameOver();
+    saveProgress();
     const isNewBest = this.score > this.best;
     if (isNewBest) {
       this.best = this.score;
@@ -1261,6 +2044,7 @@ const Game = {
     }
     ui.finalScore.textContent = this.score;
     ui.finalBest.textContent = "Best: " + this.best;
+    $("final-dust").textContent = "✦ " + this.dust + " dust saved — visit the shop!";
     ui.newBest.classList.toggle("show", isNewBest);
     ui.best.textContent = this.best;
     setTimeout(() => ui.gameoverOverlay.classList.remove("hidden"), 650);
@@ -1270,25 +2054,34 @@ const Game = {
     ui.score.textContent = this.score;
     ui.best.textContent = this.best;
     ui.combo.textContent = this.mult;
-    // combo heat glow
+    ui.dust.textContent = this.dust;
     ui.comboChip.classList.toggle("hot", this.mult >= 3 && this.mult < 6);
     ui.comboChip.classList.toggle("blaze", this.mult >= 6);
     if (scorePopped) {
       ui.scoreChip.classList.remove("pop"); void ui.scoreChip.offsetWidth;
       ui.scoreChip.classList.add("pop");
     }
-    // hearts
     let hearts = "";
     for (let i = 0; i < TUNE.MAX_LIVES; i++) {
       hearts += `<span class="heart${i < this.lives ? "" : " lost"}">♥</span>`;
     }
     ui.livesChip.innerHTML = hearts;
+    this.refreshShopBtn();
+  },
+
+  refreshShopBtn() {
+    // glow the shop button when something is affordable
+    let afford = false;
+    for (const k in UPGRADES) {
+      if (this.upg[k] < UPGRADES[k].maxLevel && this.dust >= upgCost(k)) { afford = true; break; }
+    }
+    ui.shopBtn.classList.toggle("afford", afford);
   },
 
   tap(px, py, isTouch) {
-    if (this.mode !== "playing") return;
-    const forgive = (isTouch ? TUNE.HIT_FORGIVE_TOUCH : TUNE.HIT_FORGIVE_MOUSE) * SIZE_SCALE;
-    // hit the topmost (most recent) star first
+    if (this.paused || this.mode !== "playing") return;
+    const forgive = ((isTouch ? TUNE.HIT_FORGIVE_TOUCH : TUNE.HIT_FORGIVE_MOUSE)
+      + this.upg.clickPower * TUNE.CLICK_RADIUS_PER_LEVEL) * SIZE_SCALE;
     for (let i = stars.length - 1; i >= 0; i--) {
       const s = stars[i];
       if (s.hitTest(px, py, forgive)) {
@@ -1296,13 +2089,13 @@ const Game = {
         return;
       }
     }
-    // empty-space tap: tiny sparkle so every touch feels alive
     burstParticles(px, py, ["rgba(255,255,255,0.9)"], 3, 60, ["dot"]);
   },
 
   update(dt) {
     this.time += dt;
     this.sceneFade = Math.min(1, this.sceneFade + dt / TUNE.CHAPTER_FADE_TIME);
+    Background.update(dt, this.chapter);
 
     if (this.mode === "playing") {
       this.spawnTimer -= dt;
@@ -1318,7 +2111,10 @@ const Game = {
       if (s.type === "bomb" && !s.dead && s.entered) bombVisible = true;
       if (s.dead) stars.splice(i, 1);
     }
+    Planet.update(dt, this.time);
     Mascot.update(dt, this.time, bombVisible && this.mode === "playing");
+    if (Helper.active) Helper.update(dt, this.time);
+    Auto.update(dt);
     updateEffects(dt);
   },
 
@@ -1328,10 +2124,14 @@ const Game = {
     ctx.save();
     ctx.translate(shakeX, shakeY);
     Background.draw(t, this.chapter % CHAPTERS.length, this.prevScene, easeOut(this.sceneFade));
+    Planet.draw(t);
     for (const s of stars) s.draw(t);
+    Auto.draw(t);
     Mascot.draw(t);
+    Helper.draw(t);
     drawEffects();
     ctx.restore();
+    drawMotes(t);          // dust flies over everything, up to the HUD
     if (flash.a > 0) {
       ctx.fillStyle = `rgba(${flash.color},${flash.a})`;
       ctx.fillRect(0, 0, W, H);
@@ -1345,13 +2145,113 @@ const Game = {
   },
 };
 
+// load persistent progress before anything renders
+{ const p = loadProgress(); Game.dust = p.dust; Game.upg = p.upg; }
+
+/* ------------------------- SHOP UI ------------------------------- */
+function upgCost(key) {
+  return Math.round(UPGRADES[key].baseCost * Math.pow(UPGRADES[key].costGrowth, Game.upg[key]));
+}
+function upgEffectText(key) {
+  const lvl = Game.upg[key];
+  switch (key) {
+    case "fireRate": {
+      const now = TUNE.AUTO_BASE_SPM + lvl * TUNE.AUTO_SPM_PER_LEVEL;
+      return lvl >= UPGRADES.fireRate.maxLevel
+        ? `${now}/min` : `${now}/min → ${now + TUNE.AUTO_SPM_PER_LEVEL}/min`;
+    }
+    case "dustValue":
+      return `+${lvl * TUNE.DUST_BONUS_PER_LEVEL} dust per burst`;
+    case "targeting": {
+      const tiers = UPGRADES.targeting.tiers;
+      return lvl >= tiers.length ? tiers[tiers.length - 1] : "Next: " + tiers[lvl];
+    }
+    case "clickPower":
+      return `+${lvl * TUNE.CLICK_RADIUS_PER_LEVEL}px click radius`;
+    case "helper":
+      return lvl > 0 ? "Buddy hired! ♥" : "";
+    default: return "";
+  }
+}
+function renderShop() {
+  ui.shopDustCount.textContent = Game.dust;
+  ui.shopItems.innerHTML = "";
+  for (const key in UPGRADES) {
+    const u = UPGRADES[key], lvl = Game.upg[key];
+    const maxed = lvl >= u.maxLevel;
+    const cost = upgCost(key);
+    const row = document.createElement("div");
+    row.className = "upg-row";
+    const desc = key === "targeting"
+      ? "Teaches your buddy fancier catches, tier by tier."
+      : u.desc;
+    const effect = upgEffectText(key);
+    row.innerHTML = `
+      <div class="upg-icon">${u.icon}</div>
+      <div class="upg-info">
+        <div class="upg-name">${u.name}<span class="lvl">LV ${lvl}${u.maxLevel > 1 ? "/" + u.maxLevel : ""}</span></div>
+        <div class="upg-desc">${desc}</div>
+        ${effect ? `<div class="upg-effect">${effect}</div>` : ""}
+      </div>
+      <button class="upg-buy${maxed ? " maxed" : ""}" ${maxed || Game.dust < cost ? "disabled" : ""}>
+        ${maxed ? "MAX ♥" : "✦ " + cost}
+      </button>`;
+    if (!maxed) {
+      row.querySelector(".upg-buy").addEventListener("click", () => buyUpgrade(key));
+    }
+    ui.shopItems.appendChild(row);
+  }
+}
+function buyUpgrade(key) {
+  const cost = upgCost(key);
+  if (Game.upg[key] >= UPGRADES[key].maxLevel || Game.dust < cost) { Sfx.deny(); return; }
+  Game.dust -= cost;
+  Game.upg[key]++;
+  saveProgress();
+  Sfx.buy();
+  renderShop();
+  Game.syncHud();
+}
+function openShop() {
+  Game.paused = true;
+  renderShop();
+  ui.shopOverlay.classList.remove("hidden");
+}
+function closeShop() {
+  ui.shopOverlay.classList.add("hidden");
+  ui.resetBtn.classList.remove("confirm");
+  ui.resetBtn.textContent = "reset progress";
+  Game.paused = false;
+}
+
+ui.shopBtn.addEventListener("click", () => { Sfx.init(); Sfx.resume(); Sfx.ui(); openShop(); });
+ui.shopClose.addEventListener("click", () => { Sfx.ui(); closeShop(); });
+// reset progress: unobtrusive, needs a second confirming tap
+ui.resetBtn.addEventListener("click", () => {
+  if (!ui.resetBtn.classList.contains("confirm")) {
+    ui.resetBtn.classList.add("confirm");
+    ui.resetBtn.textContent = "really erase dust + upgrades? tap again";
+    return;
+  }
+  Game.dust = 0;
+  Game.upg = { fireRate: 0, dustValue: 0, targeting: 0, clickPower: 0, helper: 0 };
+  saveProgress();
+  ui.resetBtn.classList.remove("confirm");
+  ui.resetBtn.textContent = "reset progress";
+  Sfx.deny();
+  renderShop();
+  Game.syncHud();
+});
+
 /* ====================== [9] LOOP & INPUT ========================= */
 let lastT = performance.now();
 function frame(now) {
   const dt = clamp((now - lastT) / 1000, 0, 0.05);   // clamp huge tab-away gaps
   lastT = now;
-  Game.update(dt);
-  Game.draw();
+  if (!Game.paused) {
+    Game.update(dt);
+    Game.draw();
+  }
   requestAnimationFrame(frame);
 }
 
@@ -1377,6 +2277,7 @@ ui.muteBtn.addEventListener("click", () => {
 });
 
 resize();
+Planet.init();
 Game.syncHud();
 // a few ambient stars drift on the menu so it feels alive right away
 for (let i = 0; i < 3; i++) {
