@@ -6,11 +6,11 @@
 <title>Star Popper ✦</title>
 <style>
   /* ============================================================
-     STAR POPPER — cute cosmic arcade (pass 2)
+     STAR POPPER — cute cosmic arcade (pass 3)
      Single file: vanilla JS + Canvas. No libraries, no build.
-     Pass 2 adds: planet-riding mascot, parallax sky with ambient
-     shooting stars, and UPGRADE MODE (Star Dust + auto-shooter
-     + shop with persistence).
+     Pass 2 added: planet-riding mascot, parallax sky, UPGRADE MODE.
+     Pass 3 adds: anime-style mascot, premium shop UI, a rare
+     healing-heart pickup, and a richer layered background.
      ============================================================ */
   :root {
     --pink:   #ffb3d9;
@@ -78,6 +78,12 @@
   #lives-chip .heart.lost { color: rgba(255,255,255,0.18); text-shadow: none; transform: scale(0.7); }
   #lives-chip .heart.just-lost { animation: heartLost 0.5s ease; }
   @keyframes heartLost { 30% { transform: scale(1.5) rotate(-14deg); } }
+  #lives-chip .heart.healed { animation: heartHealed 0.6s ease; }
+  @keyframes heartHealed {
+    0%   { transform: scale(0.3); }
+    45%  { transform: scale(1.55) rotate(12deg); }
+    100% { transform: scale(1); }
+  }
 
   #combo-chip {
     font-size: 16px;
@@ -195,60 +201,102 @@
   .go-title { font-size: clamp(26px, 6vw, 36px); font-weight: 900; margin-bottom: 4px; }
   .hint { margin-top: 18px; font-size: 12px; opacity: 0.55; }
 
-  /* ---------- shop ---------- */
+  /* ---------- shop (premium cute card layout) ---------- */
   #shop-overlay { z-index: 10; }
   .shop-panel {
-    padding: 26px 24px 20px;
-    max-width: min(94vw, 480px);
-    max-height: 88vh;
+    padding: 22px 22px 18px;
+    max-width: min(94vw, 500px);
+    max-height: 90vh;
     display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(42,36,82,0.92), rgba(22,24,58,0.94));
+  }
+  .shop-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px;
   }
   .shop-title {
-    font-size: 26px; font-weight: 900; margin-bottom: 2px;
+    font-size: 25px; font-weight: 900; text-align: left;
     background: linear-gradient(180deg, #fff, var(--butter));
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent;
   }
-  .shop-dust { font-size: 15px; font-weight: 800; color: var(--butter); margin-bottom: 14px; }
+  .dust-badge {
+    display: flex; align-items: center; gap: 7px;
+    background: linear-gradient(180deg, rgba(255,233,168,0.22), rgba(255,200,110,0.1));
+    border: 2px solid rgba(255,214,110,0.5);
+    border-radius: 999px;
+    padding: 6px 15px 6px 11px;
+    font-weight: 900; font-size: 16px; color: var(--butter);
+    box-shadow: 0 0 16px rgba(255,200,90,0.22), inset 0 1px 0 rgba(255,255,255,0.2);
+    white-space: nowrap;
+  }
+  .dust-badge .dust-ico { font-size: 15px; filter: drop-shadow(0 0 6px rgba(255,220,140,0.9)); }
+  .dust-badge.tick { animation: chipPop 0.25s ease; }
   #shop-items {
-    overflow-y: auto;
-    display: flex; flex-direction: column; gap: 10px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column; gap: 11px;
     margin-bottom: 14px;
-    padding-right: 2px;
+    padding: 2px 4px 2px 2px;
   }
-  .upg-row {
-    display: flex; align-items: center; gap: 12px;
+  .upg-card {
+    display: flex; align-items: center; gap: 13px;
     text-align: left;
-    background: rgba(255,255,255,0.05);
-    border: 2px solid rgba(255,255,255,0.09);
-    border-radius: 20px;
-    padding: 10px 14px;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 22px;
+    padding: 12px 13px;
+    transition: transform 0.15s ease, box-shadow 0.3s ease, border-color 0.3s ease, background 0.3s ease;
   }
-  .upg-icon { font-size: 26px; width: 38px; text-align: center; flex-shrink: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4)); }
+  .upg-card.afford {
+    border-color: rgba(255,214,110,0.45);
+    background: rgba(255,233,168,0.09);
+    box-shadow: 0 0 18px rgba(255,200,90,0.14);
+  }
+  .upg-card.dim { opacity: 0.6; }
+  .upg-card.maxed { border-color: rgba(168,255,216,0.4); background: rgba(168,255,216,0.08); }
+  .upg-card.bought { animation: cardPulse 0.55s ease; }
+  @keyframes cardPulse {
+    30% { transform: scale(1.04); box-shadow: 0 0 26px rgba(168,255,216,0.6); border-color: rgba(168,255,216,0.9); }
+  }
+  .upg-icon {
+    font-size: 25px; width: 46px; height: 46px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.08);
+    border-radius: 16px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+    filter: drop-shadow(0 2px 5px rgba(0,0,0,0.3));
+  }
   .upg-info { flex: 1; min-width: 0; }
-  .upg-name { font-weight: 900; font-size: 15px; }
-  .upg-name .lvl { font-size: 11px; opacity: 0.65; font-weight: 800; margin-left: 6px; letter-spacing: 0.06em; }
-  .upg-desc { font-size: 12px; opacity: 0.7; line-height: 1.35; }
-  .upg-effect { font-size: 12px; color: var(--mint); font-weight: 800; margin-top: 2px; }
+  .upg-name { font-weight: 900; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .upg-pips { display: inline-flex; align-items: center; gap: 3px; }
+  .upg-pips i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(255,255,255,0.18); display: inline-block;
+  }
+  .upg-pips i.on { background: linear-gradient(180deg, var(--butter), #ffce7a); box-shadow: 0 0 5px rgba(255,210,120,0.8); }
+  .upg-pips .lvltext { font-size: 11px; opacity: 0.7; font-weight: 800; margin-left: 3px; }
+  .upg-desc { font-size: 12px; opacity: 0.72; line-height: 1.35; margin-top: 3px; }
+  .upg-effect { font-size: 12px; color: var(--mint); font-weight: 800; margin-top: 3px; }
   .upg-buy {
     flex-shrink: 0;
     font: inherit; font-size: 13px; font-weight: 900;
     color: #2b2350;
     background: linear-gradient(180deg, var(--butter), #ffce7a);
     border: none; border-radius: 999px;
-    padding: 8px 14px;
+    padding: 9px 15px; min-width: 62px;
     cursor: pointer;
     box-shadow: 0 3px 12px rgba(255,200,110,0.35), inset 0 2px 0 rgba(255,255,255,0.7);
     transition: transform 0.12s ease;
     white-space: nowrap;
   }
+  .upg-buy .cost-ico { opacity: 0.85; }
   .upg-buy:hover:not(:disabled) { transform: scale(1.06); }
   .upg-buy:active:not(:disabled) { transform: scale(0.94); }
   .upg-buy:disabled {
     background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.4);
     box-shadow: none; cursor: default;
   }
-  .upg-buy.maxed { background: linear-gradient(180deg, var(--mint), #6fe0b2); }
+  .upg-buy.maxed { background: linear-gradient(180deg, var(--mint), #6fe0b2); color: #1f3a30; }
   #reset-progress {
     font: inherit; font-size: 11px; font-weight: 700;
     background: none; border: none; cursor: pointer;
@@ -340,8 +388,10 @@
 <!-- ============ UPGRADE SHOP ============ -->
 <div class="overlay hidden" id="shop-overlay">
   <div class="panel shop-panel">
-    <div class="shop-title">✦ Star Shop ✦</div>
-    <div class="shop-dust">✦ <span id="shop-dust-count">0</span> star dust</div>
+    <div class="shop-head">
+      <div class="shop-title">✦ Star Shop</div>
+      <div class="dust-badge"><span class="dust-ico">✦</span><span id="shop-dust-count">0</span></div>
+    </div>
     <div id="shop-items"></div>
     <button class="big-btn" id="shop-close">Done ♥</button>
     <button id="reset-progress">reset progress</button>
@@ -454,6 +504,24 @@ const TUNE = {
   AUTO_MIN_LEAD_SMART: 0.15,     // …unless Smart Targeting lvl 1+
   HELPER_RATE_FACTOR: 0.5,       // extra helper fires at this fraction
   CLICK_RADIUS_PER_LEVEL: 12,    // + px click forgiveness per level
+
+  // --- HEALING HEART pickup (RARE — must never trivialize stakes) ---
+  HEART_SPAWN_BASE: 26,          // avg secs between heart chances (ch.1)
+  HEART_SPAWN_CHAPTER_RARER: 1.2,// interval *= this each chapter (rarer late)
+  HEART_SPAWN_JITTER: 0.4,       // ± randomization on the interval
+  HEART_MIN_GAP: 18,             // hard floor: secs between two hearts
+  HEART_AFTER_LOSS_COOLDOWN: 6,  // never spawn within this of a life lost
+  HEART_LIFETIME: 7.0,           // secs on screen before it drifts away
+  HEART_SPEED: 66,               // px/sec gentle drift (stays catchable)
+  HEART_WIGGLE_AMP: 52,          // px of soft sideways sway
+  HEART_WIGGLE_FREQ: 1.5,        // sways per second-ish
+  HEART_HEAL: 1,                 // lives restored per heart
+  HEART_FULLHP_DUST: 40,         // dust bonus if caught at full lives
+  HEART_AUTO_TIER: 3,            // Smart Targeting tier for auto to catch it
+
+  // --- background beauty (parallax near layer + chapter color grade) ---
+  PARALLAX_NEAR_DRIFT: 22,       // px/sec, foreground bokeh blurs past
+  COLOR_GRADE_ALPHA: 0.09,       // strength of per-chapter color wash
 };
 
 /* ------- UPGRADE SHOP: costs, growth curves, level caps ---------- */
@@ -476,7 +544,7 @@ const UPGRADES = {
     tiers: [
       "Snags stars right at the edge",
       "Can catch FAST stars",
-      "Can catch the GOLDEN star!",
+      "Catches GOLDEN stars + healing HEARTS!",
     ],
   },
   clickPower: {
@@ -637,6 +705,12 @@ const Sfx = (() => {
         tone(f, 0.22, { type: "sine", vol: 0.16, delay: i * 0.055 }));
       tone(2637, 0.35, { type: "sine", vol: 0.07, delay: 0.28 });
     },
+    // warm, gentle healing chime for the heart pickup
+    heal() {
+      [523, 659, 784, 1047, 1319].forEach((f, i) =>
+        tone(f, 0.28, { type: "sine", vol: 0.15, delay: i * 0.06 }));
+      tone(1568, 0.4, { type: "sine", vol: 0.08, delay: 0.3 });
+    },
     // soft grumpy thud, not a scary explosion
     bomb() {
       tone(150, 0.3, { type: "sine", vol: 0.35, slide: -95 });
@@ -673,23 +747,24 @@ const Sfx = (() => {
    nebula decorations) + ambient decorative shooting stars that get
    livelier in later chapters. Scenes crossfade softly.             */
 const CHAPTERS = [
-  { name: "Starry Night",   top: "#070b22", bot: "#1c2150" },
-  { name: "Rosy Nebula",    top: "#190b2e", bot: "#45205e" },
-  { name: "Green Aurora",   top: "#041420", bot: "#0c3138" },
-  { name: "Spiral Galaxy",  top: "#0a0a1f", bot: "#241243" },
-  { name: "Cosmic Candy",   top: "#241542", bot: "#5c3a78" },
+  // grade = a subtle full-screen color wash that sets each chapter's mood
+  { name: "Starry Night",   top: "#070b22", bot: "#1c2150", grade: "60,80,180",   neb: ["120,140,255", "90,110,220"] },
+  { name: "Rosy Nebula",    top: "#190b2e", bot: "#45205e", grade: "220,110,200",  neb: ["255,140,210", "170,110,255"] },
+  { name: "Green Aurora",   top: "#041420", bot: "#0c3138", grade: "90,220,190",   neb: ["120,255,200", "110,210,255"] },
+  { name: "Spiral Galaxy",  top: "#0a0a1f", bot: "#241243", grade: "150,120,240",  neb: ["205,180,255", "255,180,235"] },
+  { name: "Cosmic Candy",   top: "#241542", bot: "#5c3a78", grade: "230,150,230",  neb: ["255,190,225", "180,200,255"] },
 ];
 // ambient streak palettes: early chapters soft white, later ones colorful
 const STREAK_COLORS_EARLY = ["255,255,255", "210,220,255"];
 const STREAK_COLORS_LATE  = ["255,255,255", "255,190,225", "180,200,255", "185,255,220", "255,235,175"];
 
 const Background = (() => {
-  let twinkles = [], midStars = [], blobs = [], arms = [], bokeh = [];
+  let twinkles = [], midStars = [], blobs = [], arms = [], bokeh = [], nearBokeh = [];
   const streaks = [];            // ambient decorative shooting stars
   let streakTimer = 2;
 
   function rebuild() {
-    twinkles = []; midStars = []; blobs = []; arms = []; bokeh = [];
+    twinkles = []; midStars = []; blobs = []; arms = []; bokeh = []; nearBokeh = [];
     const n = Math.floor((W * H) / 9000);
     for (let i = 0; i < n; i++) twinkles.push({
       x: Math.random() * W, y: Math.random() * H,
@@ -713,6 +788,13 @@ const Background = (() => {
     for (let i = 0; i < 16; i++) bokeh.push({
       x: Math.random(), y: Math.random(), r: rand(14, 52),
       c: ["#ffb3d9", "#a8b4ff", "#a8ffd8", "#ffe9a8"][randi(4)],
+      ph: rand(0, TAU),
+    });
+    // foreground bokeh: big soft out-of-focus motes that blur past fastest
+    for (let i = 0; i < 9; i++) nearBokeh.push({
+      x: Math.random(), y: Math.random(),
+      r: rand(30, 78), sp: rand(0.7, 1.3),
+      c: ["255,179,217", "168,180,255", "168,255,216", "255,233,168"][randi(4)],
       ph: rand(0, TAU),
     });
   }
@@ -767,15 +849,19 @@ const Background = (() => {
     ctx.lineCap = "round";
     for (const s of streaks) {
       if (s.layer !== layer) continue;
-      const fade = Math.min(1, s.life * 4);
+      const fadeIn = Math.min(1, s.life * 4);
+      const fadeOut = Math.min(1, (6 - s.life) * 0.8);   // soften as it ages out
+      const fade = fadeIn * fadeOut;
       const tx = s.x - s.dx * s.len, ty = s.y - s.dy * s.len;
       const g = ctx.createLinearGradient(s.x, s.y, tx, ty);
       g.addColorStop(0, `rgba(${s.color},${s.alpha * fade})`);
+      g.addColorStop(0.35, `rgba(${s.color},${s.alpha * fade * 0.5})`);
       g.addColorStop(1, `rgba(${s.color},0)`);
       ctx.strokeStyle = g;
       ctx.lineWidth = s.w;
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tx, ty); ctx.stroke();
-      glow(ctx, s.x, s.y, s.w * 5, `rgba(${s.color},0.8)`, s.alpha * fade * 0.5);
+      // soft bright head
+      glow(ctx, s.x, s.y, s.w * 6, `rgba(${s.color},0.9)`, s.alpha * fade * 0.6);
     }
     ctx.restore();
   }
@@ -797,12 +883,16 @@ const Background = (() => {
       ctx.beginPath(); ctx.arc(mx, my, 26, 0, TAU); ctx.fill();
       ctx.fillStyle = ch.top;
       ctx.beginPath(); ctx.arc(mx - 11, my - 5, 22, 0, TAU); ctx.fill();
-    } else if (scene === 1) {                // ---- pink/purple nebula blobs
+    } else if (scene === 1) {                // ---- layered nebula clouds
+      const neb = ch.neb;
       for (const b of blobs) {
         const x = (b.x + Math.sin(t * 0.05 * DRIFT + b.ph) * 0.03) * W;
         const y = (b.y + Math.cos(t * 0.04 * DRIFT + b.ph) * 0.03) * H;
-        glow(ctx, x, y, b.r * Math.min(W, H),
-          b.hue ? "rgba(255,140,210,0.35)" : "rgba(150,110,255,0.35)", alpha * 0.55);
+        const R = b.r * Math.min(W, H);
+        // two offset tinted layers per cloud = soft depth + colour variation
+        glow(ctx, x, y, R, `rgba(${neb[b.hue]},0.34)`, alpha * 0.5);
+        glow(ctx, x + R * 0.22, y - R * 0.14, R * 0.7,
+          `rgba(${neb[b.hue ? 0 : 1]},0.28)`, alpha * 0.45);
       }
     } else if (scene === 2) {                // ---- aurora ribbons
       ctx.globalCompositeOperation = "lighter";
@@ -820,6 +910,7 @@ const Background = (() => {
       }
       ctx.globalCompositeOperation = "source-over";
     } else if (scene === 3) {                // ---- rotating spiral galaxy
+      drawFarPlanet(W * 0.16, H * 1.04, Math.min(W, H) * 0.3, "205,180,255", alpha, t);
       const cx = W * 0.5, cy = H * 0.42, R = Math.min(W, H) * 0.42;
       glow(ctx, cx, cy, R * 0.5, "rgba(255,220,240,0.5)", alpha * 0.4);
       ctx.save();
@@ -834,12 +925,27 @@ const Background = (() => {
       }
       ctx.restore();
     } else {                                 // ---- pastel candy bokeh
+      // faint distant planet silhouette low in the scene
+      drawFarPlanet(W * 0.8, H * 1.02, Math.min(W, H) * 0.34, "255,200,235", alpha, t);
       for (const b of bokeh) {
         const x = (b.x + Math.sin(t * 0.06 * DRIFT + b.ph) * 0.02) * W;
         const y = (b.y + Math.cos(t * 0.05 * DRIFT + b.ph) * 0.02) * H;
         glow(ctx, x, y, b.r * 2.2, b.c, alpha * (0.1 + 0.06 * Math.sin(t + b.ph)));
       }
     }
+    ctx.restore();
+  }
+
+  // a soft, faraway planet silhouette (pure atmosphere, sits low + dim)
+  function drawFarPlanet(x, y, r, col, alpha, t) {
+    glow(ctx, x, y - r * 0.2, r * 1.5, `rgba(${col},0.5)`, alpha * 0.18);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.5;
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.45, r * 0.2, x, y, r);
+    g.addColorStop(0, `rgba(${col},0.5)`);
+    g.addColorStop(1, `rgba(${col},0.08)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -871,15 +977,43 @@ const Background = (() => {
     ctx.restore();
   }
 
+  // foreground layer: big soft out-of-focus motes gliding past fastest
+  function drawNearBokeh(t) {
+    const drift = t * TUNE.PARALLAX_NEAR_DRIFT * DRIFT;
+    ctx.save();
+    for (const b of nearBokeh) {
+      const x = ((((b.x * W) + drift * b.sp) % (W + 160)) + W + 160) % (W + 160) - 80;
+      const y = b.y * H + Math.sin(t * 0.3 * DRIFT + b.ph) * 20;
+      const a = 0.05 + 0.03 * Math.sin(t * 0.8 + b.ph);
+      glow(ctx, x, y, b.r, `rgba(${b.c},1)`, a);
+    }
+    ctx.restore();
+  }
+  // very subtle per-chapter colour wash so each chapter feels like a mood
+  function colorGrade(sceneIdx, prevIdx, fade) {
+    const mix = (a, b, k) => a.split(",").map((v, i) =>
+      Math.round(lerp(+v, +b.split(",")[i], k))).join(",");
+    const cur = CHAPTERS[sceneIdx % CHAPTERS.length].grade;
+    const prev = CHAPTERS[prevIdx % CHAPTERS.length].grade;
+    const col = fade < 1 ? mix(prev, cur, fade) : cur;
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.fillStyle = `rgba(${col},${TUNE.COLOR_GRADE_ALPHA})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   return {
     rebuild, update,
     draw(t, sceneIdx, prevIdx, fade) {   // fade: 0..1 crossfade progress
       if (fade < 1) drawScene(prevIdx, t, 1);
       drawScene(sceneIdx, t, fade);
+      colorGrade(sceneIdx, prevIdx, fade);   // subtle chapter mood wash
       drawTwinkles(t);
       drawStreaks(0);        // far ambient streaks behind mid layer
       drawMidStars(t);
       drawStreaks(1);        // mid streaks in front of mid stars
+      drawNearBokeh(t);      // foreground blur motes (closest layer)
     },
   };
 })();
@@ -1027,6 +1161,7 @@ const STAR_STYLE = {
   fast:   { r: 16, body: "#bfe6ff", edge: "#8ecdf7", glow: "rgba(150,215,255,0.55)", trail: "160,215,255" },
   bomb:   { r: 24, body: "#3a2e45", edge: "#241b30", glow: "rgba(255,90,90,0.4)",   trail: "120,60,80" },
   golden: { r: 22, body: "#ffd76e", edge: "#ffb347", glow: "rgba(255,200,90,0.75)", trail: "255,205,110" },
+  heart:  { r: 21, body: "#ff9ec9", edge: "#ff6fae", glow: "rgba(255,150,200,0.75)", trail: "255,160,205" },
 };
 
 const stars = [];
@@ -1066,6 +1201,12 @@ class Star {
       this.baseX = this.x; this.baseY = this.y;
       this.wigglePh = rand(0, TAU);
     }
+    if (type === "heart") {
+      // gentle, slow, catchable drift — speed does NOT scale with chapter
+      this.speed = TUNE.HEART_SPEED * SIZE_SCALE * rand(0.9, 1.1);
+      this.baseX = this.x; this.baseY = this.y;
+      this.wigglePh = rand(0, TAU);
+    }
   }
 
   // rough seconds until this star leaves the screen (for auto-aim)
@@ -1092,6 +1233,14 @@ class Star {
       this.x = this.baseX + -this.dy * sway;
       this.y = this.baseY + this.dx * sway;
       if (t > TUNE.GOLDEN_LIFETIME) this.escape();
+    } else if (this.type === "heart") {
+      // slow winding float; drifts gently away when its time is up
+      this.baseX += this.dx * this.speed * dt;
+      this.baseY += this.dy * this.speed * dt;
+      const sway = Math.sin(t * TUNE.HEART_WIGGLE_FREQ + this.wigglePh) * TUNE.HEART_WIGGLE_AMP * SIZE_SCALE;
+      this.x = this.baseX + -this.dy * sway;
+      this.y = this.baseY + this.dx * sway;
+      if (t > TUNE.HEART_LIFETIME) this.escape();
     } else {
       this.x += this.dx * this.speed * dt;
       this.y += this.dy * this.speed * dt;
@@ -1110,9 +1259,10 @@ class Star {
     if (this.age > 25) this.dead = true;   // safety net
   }
 
-  escape() {  // golden slipped away — sparkle out, no penalty
+  escape() {  // golden/heart slipped away — sparkle out, never a penalty
     this.dead = true;
-    burstParticles(this.x, this.y, ["#ffe9a8", "#fff"], 8, 90, ["star"]);
+    const cols = this.type === "heart" ? ["#ff9ec9", "#ffd0e6", "#fff"] : ["#ffe9a8", "#fff"];
+    burstParticles(this.x, this.y, cols, 8, 90, this.type === "heart" ? ["heart", "dot"] : ["star"]);
   }
 
   hitTest(px, py, forgive) {
@@ -1159,15 +1309,74 @@ class Star {
     const wob = Math.sin(t * 3.2 + this.wobPh) * 0.13;       // cute wobble
     const pulse = 1 + Math.sin(t * 5 + this.wobPh) * 0.04;   // gentle breathing
 
-    glow(ctx, this.x, this.y, this.r * 2.6, st.glow, this.type === "golden" ? 0.9 : 0.6);
+    // subtle dark contrast halo so gameplay objects always pop against the
+    // richer background (source-over, very low alpha — keeps the cute look)
+    ctx.save();
+    const halo = ctx.createRadialGradient(this.x, this.y, this.r * 0.6, this.x, this.y, this.r * 1.9);
+    halo.addColorStop(0, "rgba(6,8,26,0.28)");
+    halo.addColorStop(1, "rgba(6,8,26,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(this.x - this.r * 1.9, this.y - this.r * 1.9, this.r * 3.8, this.r * 3.8);
+    ctx.restore();
+
+    const bright = this.type === "golden" ? 0.9 : this.type === "heart" ? 0.85 : 0.6;
+    glow(ctx, this.x, this.y, this.r * 2.6, st.glow, bright);
 
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.rotate(wob);
+    ctx.rotate(this.type === "heart" ? wob * 0.5 : wob);
     ctx.scale(pulse, pulse);
 
     if (this.type === "bomb") this.drawBomb(t);
+    else if (this.type === "heart") this.drawHeartPickup(t);
     else this.drawCuteStar(t);
+    ctx.restore();
+  }
+
+  // glowing pink healing heart — clearly a special pickup, not a star/bomb
+  drawHeartPickup(t) {
+    const r = this.r;
+    const beat = 1 + Math.sin(t * 4 + this.wobPh) * 0.07;    // heartbeat pulse
+    ctx.save();
+    ctx.scale(beat, beat);
+    // orbiting little sparkles in its aura
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.6 + (i / 3) * TAU;
+      const ox = Math.cos(a) * r * 1.5, oy = Math.sin(a) * r * 1.5;
+      ctx.fillStyle = "rgba(255,220,240,0.9)";
+      traceStar(ctx, ox, oy, r * 0.13, 4, 0.42, t * 2 + i);
+      ctx.fill();
+    }
+    ctx.restore();
+    // body: glossy pink heart with a soft vertical gradient
+    const g = ctx.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, "#ffd0e6");
+    g.addColorStop(0.5, "#ff9ec9");
+    g.addColorStop(1, "#ff6fae");
+    traceHeart(ctx, 0, r * 0.06, r * 1.15);
+    ctx.fillStyle = g;
+    ctx.strokeStyle = "#ff5ba2";
+    ctx.lineWidth = r * 0.16;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.fill();
+    // glossy top highlight
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.beginPath(); ctx.ellipse(-r * 0.34, -r * 0.34, r * 0.22, r * 0.13, -0.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(r * 0.24, -r * 0.2, r * 0.09, r * 0.06, -0.4, 0, TAU); ctx.fill();
+    // cute happy closed-eye face + blush
+    ctx.strokeStyle = "#a83b6e"; ctx.lineWidth = r * 0.08; ctx.lineCap = "round";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * r * 0.26, r * 0.02, r * 0.14, Math.PI + 0.5, TAU - 0.5);
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, r * 0.24, r * 0.1, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.fillStyle = "rgba(200,60,120,0.32)";
+    ctx.beginPath(); ctx.ellipse(-r * 0.44, r * 0.16, r * 0.11, r * 0.07, 0, 0, TAU);
+    ctx.ellipse(r * 0.44, r * 0.16, r * 0.11, r * 0.07, 0, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -1497,10 +1706,14 @@ function drawCreature(c, t, who, r, bodyCol, edgeCol, isMascot) {
 
   glow(c, 0, 0, r * 2.3, "rgba(210,200,255,0.4)", 0.5);
 
-  const line = "#4a3b60";
+  const line = "#463a63";
   c.lineJoin = "round"; c.lineCap = "round";
+  const bw = r * 0.84, bh = r * 0.88;
 
-  // --- ears (behind head) ---
+  // --- rim-light halo behind the character (separates it from the sky) ---
+  glow(c, -r * 0.18, -r * 0.32, r * 1.95, "rgba(255,240,255,0.5)", 0.32);
+
+  // --- ears (behind head) with fluffy anime fur tufts ---
   for (const side of [-1, 1]) {
     c.beginPath();
     c.moveTo(side * r * 0.34, -r * 0.62);
@@ -1509,34 +1722,58 @@ function drawCreature(c, t, who, r, bodyCol, edgeCol, isMascot) {
     c.closePath();
     c.fillStyle = bodyCol; c.fill();
     c.strokeStyle = edgeCol; c.lineWidth = r * 0.09; c.stroke();
+    // inner ear
     c.fillStyle = "#f7b8d8";
     c.beginPath();
     c.moveTo(side * r * 0.45, -r * 0.66);
     c.quadraticCurveTo(side * r * 0.64, -r * 1.1, side * r * 0.7, -r * 0.6);
     c.closePath(); c.fill();
+    // wispy fur tuft off the ear
+    c.strokeStyle = "rgba(255,255,255,0.55)"; c.lineWidth = r * 0.045;
+    c.beginPath();
+    c.moveTo(side * r * 0.5, -r * 0.72);
+    c.quadraticCurveTo(side * r * 0.68, -r * 0.96, side * r * 0.58, -r * 1.06);
+    c.stroke();
   }
 
   // --- feet (only while standing on the planet) ---
   if (standing && isMascot) {
-    c.fillStyle = bodyCol; c.strokeStyle = edgeCol; c.lineWidth = r * 0.07;
+    c.strokeStyle = edgeCol; c.lineWidth = r * 0.07;
     for (const side of [-1, 1]) {
       c.beginPath(); c.ellipse(side * r * 0.36, r * 0.82, r * 0.2, r * 0.13, 0, 0, TAU);
-      c.fill(); c.stroke();
+      c.fillStyle = bodyCol; c.fill(); c.stroke();
     }
   }
 
-  // --- body: soft egg shape ---
-  const bg = c.createRadialGradient(-r * 0.25, -r * 0.35, r * 0.2, 0, 0, r * 1.1);
+  // --- body: cel-shaded egg (base fill + clipped shadow + light side) ---
+  const bg = c.createRadialGradient(-r * 0.3, -r * 0.42, r * 0.15, 0, r * 0.1, r * 1.15);
   bg.addColorStop(0, "#ffffff");
-  bg.addColorStop(0.35, bodyCol);
+  bg.addColorStop(0.4, bodyCol);
   bg.addColorStop(1, edgeCol);
-  c.fillStyle = bg;
-  c.strokeStyle = edgeCol;
-  c.lineWidth = r * 0.08;
-  c.beginPath(); c.ellipse(0, 0, r * 0.84, r * 0.88, 0, 0, TAU); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(0, 0, bw, bh, 0, 0, TAU);
+  c.fillStyle = bg; c.fill();
+  c.save();
+  c.clip();                          // clip cel shading to the body silhouette
+  const sh = c.createRadialGradient(r * 0.55, r * 0.5, r * 0.1, r * 0.3, r * 0.25, r * 1.3);
+  sh.addColorStop(0, "rgba(120,95,175,0.34)");
+  sh.addColorStop(1, "rgba(120,95,175,0)");
+  c.fillStyle = sh; c.fillRect(-bw, -bh, bw * 2, bh * 2);          // soft shadow side
+  const lt = c.createRadialGradient(-r * 0.42, -r * 0.5, r * 0.05, -r * 0.3, -r * 0.35, r * 0.95);
+  lt.addColorStop(0, "rgba(255,255,255,0.5)");
+  lt.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = lt; c.fillRect(-bw, -bh, bw * 2, bh * 2);          // crisp light side
+  c.restore();
+  c.strokeStyle = edgeCol; c.lineWidth = r * 0.08;
+  c.beginPath(); c.ellipse(0, 0, bw, bh, 0, 0, TAU); c.stroke();
+  // rim light: a bright thin arc along the upper-left edge
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  c.strokeStyle = "rgba(255,246,255,0.55)"; c.lineWidth = r * 0.06;
+  c.beginPath(); c.ellipse(0, 0, bw - r * 0.03, bh - r * 0.03, 0, Math.PI * 0.72, Math.PI * 1.55); c.stroke();
+  c.restore();
   // belly patch
-  c.fillStyle = "rgba(255,255,255,0.55)";
-  c.beginPath(); c.ellipse(0, r * 0.4, r * 0.42, r * 0.34, 0, 0, TAU); c.fill();
+  c.fillStyle = "rgba(255,255,255,0.5)";
+  c.beginPath(); c.ellipse(0, r * 0.42, r * 0.4, r * 0.32, 0, 0, TAU); c.fill();
 
   // --- arms: little round paws, posed per state ---
   const armPos = (() => {
@@ -1569,73 +1806,149 @@ function drawCreature(c, t, who, r, bodyCol, edgeCol, isMascot) {
   }
 
   // --- face ---
-  const ex = r * 0.3, ey = -r * 0.14;
+  const ex = r * 0.3, ey = -r * 0.12;
   const blinking = who.blink > 0;
 
+  // big glossy anime eye: dark rim, gradient violet iris, layered shines
   function openEye(x, y, scale = 1, tiny = false) {
-    const er = r * 0.19 * scale;
-    if (tiny) {
+    const er = r * 0.2 * scale;
+    if (tiny) {   // wide worried/scared eye
       c.fillStyle = "#fff";
       c.beginPath(); c.arc(x, y, er, 0, TAU); c.fill();
-      c.fillStyle = line;
-      c.beginPath(); c.arc(x, y + er * 0.15, er * 0.45, 0, TAU); c.fill();
+      c.fillStyle = "#2f2447";
+      c.beginPath(); c.arc(x, y + er * 0.14, er * 0.52, 0, TAU); c.fill();
+      c.fillStyle = "#fff";
+      c.beginPath(); c.arc(x - er * 0.2, y - er * 0.15, er * 0.18, 0, TAU); c.fill();
       return;
     }
-    c.fillStyle = line;
-    c.beginPath(); c.ellipse(x, y, er * 0.82, er, 0, 0, TAU); c.fill();
-    // big sparkly highlights
-    c.fillStyle = "#fff";
-    c.beginPath(); c.arc(x + er * 0.28, y - er * 0.32, er * 0.34, 0, TAU); c.fill();
-    c.beginPath(); c.arc(x - er * 0.25, y + er * 0.3, er * 0.15, 0, TAU); c.fill();
+    c.fillStyle = "#2f2447";
+    c.beginPath(); c.ellipse(x, y, er * 0.9, er * 1.12, 0, 0, TAU); c.fill();
+    const iris = c.createLinearGradient(x, y - er, x, y + er);
+    iris.addColorStop(0, "#cbb8ff");
+    iris.addColorStop(0.5, "#8f79e0");
+    iris.addColorStop(1, "#5f49b0");
+    c.fillStyle = iris;
+    c.beginPath(); c.ellipse(x, y + er * 0.08, er * 0.64, er * 0.86, 0, 0, TAU); c.fill();
+    c.fillStyle = "#241b3a";
+    c.beginPath(); c.ellipse(x, y + er * 0.18, er * 0.32, er * 0.44, 0, 0, TAU); c.fill();
+    c.fillStyle = "#fff";        // big top-left shine + secondary sparkle
+    c.beginPath(); c.arc(x - er * 0.28, y - er * 0.42, er * 0.32, 0, TAU); c.fill();
+    c.beginPath(); c.arc(x + er * 0.34, y, er * 0.13, 0, TAU); c.fill();
+    c.fillStyle = "rgba(205,235,255,0.6)";   // soft lower reflection
+    c.beginPath(); c.ellipse(x, y + er * 0.62, er * 0.4, er * 0.2, 0, 0, TAU); c.fill();
+  }
+  // expressive eyebrow: slope tilts the brow, lift raises/lowers it
+  function brow(x, y, slope, lift) {
+    c.strokeStyle = line; c.lineWidth = r * 0.07; c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x - r * 0.13, y - slope + lift); c.lineTo(x + r * 0.12, y + slope + lift);
+    c.stroke();
+  }
+  function sweatDrop() {   // little anime sweat bead sliding down the temple
+    const dx = r * 0.72, dy = ey - r * 0.06 + ((who.stateT || 0) % 0.6) * r * 0.35;
+    c.fillStyle = "rgba(150,205,255,0.9)";
+    c.beginPath();
+    c.moveTo(dx, dy - r * 0.14);
+    c.quadraticCurveTo(dx + r * 0.1, dy, dx, dy + r * 0.08);
+    c.quadraticCurveTo(dx - r * 0.1, dy, dx, dy - r * 0.14);
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.85)";
+    c.beginPath(); c.arc(dx - r * 0.03, dy - r * 0.02, r * 0.022, 0, TAU); c.fill();
+  }
+  function exclaim() {     // a tiny "!" emote popping above the head
+    c.fillStyle = "#ff7e9d";
+    c.font = `900 ${r * 0.5}px Nunito, system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.fillText("!", r * 0.92, -r * 0.86);
+  }
+  function floatHearts() { // little hearts bubbling up in golden-catch joy
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 3; i++) {
+      const ph = t * 1.8 + i * 2.1;
+      const hx = (i - 1) * r * 0.5 + Math.sin(ph) * r * 0.12;
+      const climb = (ph * 0.4) % 1.4;
+      const hy = -r * 0.9 - climb * r * 0.6;
+      c.globalAlpha = Math.max(0, 0.9 - climb * 0.6);
+      c.fillStyle = "#ff9ec9";
+      traceHeart(c, hx, hy, r * 0.16); c.fill();
+    }
+    c.restore();
   }
 
   if (s === "cheer" || s === "celebrate") {
     if (s === "celebrate") {
-      // star-struck sparkle eyes
-      c.fillStyle = "#ffb347";
-      traceStar(c, -ex, ey, r * 0.2, 5, 0.5, t * 3); c.fill();
-      traceStar(c, ex, ey, r * 0.2, 5, 0.5, t * 3); c.fill();
+      floatHearts();
+      // blissful closed happy eyes ^^ with little star sparkles
+      c.strokeStyle = line; c.lineWidth = r * 0.1;
+      for (const side of [-1, 1]) {
+        c.beginPath(); c.arc(side * ex, ey + r * 0.06, r * 0.17, Math.PI + 0.55, TAU - 0.55); c.stroke();
+      }
+      c.fillStyle = "#fff3c9";
+      traceStar(c, -ex - r * 0.3, ey - r * 0.12, r * 0.09, 4, 0.4, t * 3); c.fill();
+      traceStar(c, ex + r * 0.3, ey - r * 0.12, r * 0.09, 4, 0.4, -t * 3); c.fill();
     } else {
+      brow(-ex, ey - r * 0.32, r * 0.02, -r * 0.02);
+      brow(ex, ey - r * 0.32, -r * 0.02, -r * 0.02);
       c.strokeStyle = line; c.lineWidth = r * 0.1;
       for (const side of [-1, 1]) {
         c.beginPath(); c.arc(side * ex, ey + r * 0.05, r * 0.15, Math.PI + 0.5, TAU - 0.5); c.stroke();
       }
     }
-    c.fillStyle = "#5b4a72";
-    c.beginPath(); c.arc(0, ey + r * 0.3, r * 0.17, 0, Math.PI); c.closePath(); c.fill();
-    c.fillStyle = "#f79ac0";
-    c.beginPath(); c.arc(0, ey + r * 0.38, r * 0.08, 0, TAU); c.fill();
+    // open happy mouth
+    c.fillStyle = "#7a3b5a";
+    c.beginPath(); c.arc(0, ey + r * 0.34, r * 0.16, 0, Math.PI); c.closePath(); c.fill();
+    c.fillStyle = "#ff9ec9";
+    c.beginPath(); c.arc(0, ey + r * 0.42, r * 0.07, 0, TAU); c.fill();
   } else if (s === "scared") {
+    brow(-ex, ey - r * 0.36, -r * 0.04, -r * 0.03);
+    brow(ex, ey - r * 0.36, r * 0.04, -r * 0.03);
     openEye(-ex, ey, 1, true); openEye(ex, ey, 1, true);
-    c.strokeStyle = line; c.lineWidth = r * 0.08;
+    c.strokeStyle = line; c.lineWidth = r * 0.08;    // wavy worried mouth
     c.beginPath();
     for (let i = 0; i <= 6; i++) {
       const mx = -r * 0.18 + (i / 6) * r * 0.36;
-      const my = ey + r * 0.38 + (i % 2 ? -1 : 1) * r * 0.035;
+      const my = ey + r * 0.42 + (i % 2 ? -1 : 1) * r * 0.035;
       i === 0 ? c.moveTo(mx, my) : c.lineTo(mx, my);
     }
     c.stroke();
+    sweatDrop(); exclaim();
   } else if (s === "sad" || s === "gameover") {
-    c.strokeStyle = line; c.lineWidth = r * 0.1;
+    brow(-ex, ey - r * 0.32, -r * 0.05, r * 0.01);
+    brow(ex, ey - r * 0.32, r * 0.05, r * 0.01);
+    // watery, half-lidded droopy eyes welling with tears
     for (const side of [-1, 1]) {
-      c.beginPath(); c.arc(side * ex, ey + r * 0.1, r * 0.15, 0.35, Math.PI - 0.35); c.stroke();
+      c.fillStyle = "#2f2447";
+      c.beginPath(); c.ellipse(side * ex, ey + r * 0.06, r * 0.17, r * 0.15, 0, 0, TAU); c.fill();
+      c.fillStyle = "rgba(185,220,255,0.9)";  // teary shine
+      c.beginPath(); c.arc(side * ex - r * 0.04, ey + r * 0.1, r * 0.06, 0, TAU); c.fill();
+      c.fillStyle = "#fff";
+      c.beginPath(); c.arc(side * ex + r * 0.05, ey - r * 0.01, r * 0.04, 0, TAU); c.fill();
     }
-    c.fillStyle = "rgba(140,200,255,0.9)";
-    const tearT = ((who.stateT || 0) * 1.4) % 1;
-    c.beginPath(); c.arc(ex + r * 0.2, ey + r * 0.28 + tearT * r * 0.35, r * 0.07 * (1 - tearT * 0.4), 0, TAU); c.fill();
-    c.strokeStyle = line;
-    c.beginPath(); c.arc(0, ey + r * 0.52, r * 0.15, Math.PI + 0.45, TAU - 0.45); c.stroke();
+    // upper lids droop the eyes
+    c.fillStyle = bodyCol;
+    for (const side of [-1, 1]) {
+      c.beginPath(); c.ellipse(side * ex, ey - r * 0.11, r * 0.2, r * 0.13, 0, 0, TAU); c.fill();
+    }
+    // a rolling tear + wobbly frown
+    c.fillStyle = "rgba(150,205,255,0.95)";
+    const tearT = ((who.stateT || 0) * 1.2) % 1;
+    c.beginPath(); c.arc(ex + r * 0.16, ey + r * 0.26 + tearT * r * 0.4, r * 0.07 * (1 - tearT * 0.4), 0, TAU); c.fill();
+    c.strokeStyle = line; c.lineWidth = r * 0.08;
+    c.beginPath(); c.arc(0, ey + r * 0.54, r * 0.14, Math.PI + 0.45, TAU - 0.45); c.stroke();
   } else if (aiming) {
-    // focused: one squinted eye, one locked-on, little "mm!" mouth
+    // determined: angled brows, one big locked-on eye, one focused squint
+    brow(-who.aimDir * ex, ey - r * 0.3, who.aimDir * r * 0.06, -r * 0.01);
+    brow(who.aimDir * ex, ey - r * 0.3, who.aimDir * r * 0.06, -r * 0.01);
     c.strokeStyle = line; c.lineWidth = r * 0.09;
     c.beginPath();
     c.moveTo(-who.aimDir * ex - r * 0.12, ey); c.lineTo(-who.aimDir * ex + r * 0.12, ey);
     c.stroke();
     openEye(who.aimDir * ex, ey, 1.05);
-    c.strokeStyle = line; c.lineWidth = r * 0.08;
-    c.beginPath(); c.moveTo(-r * 0.08, ey + r * 0.32); c.lineTo(r * 0.08, ey + r * 0.32); c.stroke();
+    c.strokeStyle = line; c.lineWidth = r * 0.08;   // little "mm!" mouth
+    c.beginPath(); c.moveTo(-r * 0.09, ey + r * 0.34); c.lineTo(r * 0.09, ey + r * 0.34); c.stroke();
   } else {
-    // idle: big glossy eyes + tiny "ω" cat mouth
+    // idle: big glossy eyes + tiny cat mouth (or a gentle blink)
     if (blinking) {
       c.strokeStyle = line; c.lineWidth = r * 0.09;
       c.beginPath(); c.moveTo(-ex - r * 0.13, ey); c.lineTo(-ex + r * 0.13, ey);
@@ -1645,16 +1958,17 @@ function drawCreature(c, t, who, r, bodyCol, edgeCol, isMascot) {
     }
     c.strokeStyle = line; c.lineWidth = r * 0.08;
     c.beginPath();
-    c.arc(-r * 0.07, ey + r * 0.3, r * 0.07, 0.15, Math.PI - 0.15);
-    c.stroke();
+    c.arc(-r * 0.07, ey + r * 0.32, r * 0.07, 0.15, Math.PI - 0.15); c.stroke();
     c.beginPath();
-    c.arc(r * 0.07, ey + r * 0.3, r * 0.07, 0.15, Math.PI - 0.15);
-    c.stroke();
+    c.arc(r * 0.07, ey + r * 0.32, r * 0.07, 0.15, Math.PI - 0.15); c.stroke();
   }
-  // blush
-  c.fillStyle = "rgba(247,154,192,0.6)";
-  c.beginPath(); c.ellipse(-r * 0.56, ey + r * 0.24, r * 0.13, r * 0.085, 0, 0, TAU);
-  c.ellipse(r * 0.56, ey + r * 0.24, r * 0.13, r * 0.085, 0, 0, TAU); c.fill();
+  // rosy anime cheeks with a tiny highlight dot
+  c.fillStyle = "rgba(255,138,178,0.6)";
+  c.beginPath(); c.ellipse(-r * 0.56, ey + r * 0.26, r * 0.14, r * 0.09, 0, 0, TAU);
+  c.ellipse(r * 0.56, ey + r * 0.26, r * 0.14, r * 0.09, 0, 0, TAU); c.fill();
+  c.fillStyle = "rgba(255,255,255,0.5)";
+  c.beginPath(); c.arc(-r * 0.6, ey + r * 0.22, r * 0.03, 0, TAU);
+  c.arc(r * 0.52, ey + r * 0.22, r * 0.03, 0, TAU); c.fill();
 
   // star clip on the ear
   traceStar(c, r * 0.52, -r * 0.95, r * 0.16, 5, 0.5, 0.3);
@@ -1664,19 +1978,31 @@ function drawCreature(c, t, who, r, bodyCol, edgeCol, isMascot) {
   if (helmetK > 0.02) {
     c.save();
     c.globalAlpha = helmetK;
-    const hr = r * 1.12;
-    c.beginPath(); c.arc(0, -r * 0.18, hr, 0, TAU);
-    c.fillStyle = "rgba(200,235,255,0.14)"; c.fill();
+    const hr = r * 1.14, hy = -r * 0.18;
+    // faint iridescent glass fill (brighter toward the top-left)
+    const gg = c.createRadialGradient(-hr * 0.35, hy - hr * 0.35, hr * 0.1, 0, hy, hr);
+    gg.addColorStop(0, "rgba(215,240,255,0.28)");
+    gg.addColorStop(0.7, "rgba(190,225,255,0.1)");
+    gg.addColorStop(1, "rgba(210,200,255,0.04)");
+    c.beginPath(); c.arc(0, hy, hr, 0, TAU);
+    c.fillStyle = gg; c.fill();
     c.strokeStyle = "rgba(235,248,255,0.85)";
-    c.lineWidth = r * 0.09;
-    c.stroke();
+    c.lineWidth = r * 0.09; c.stroke();
+    // rim light along the dome edge
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = r * 0.05;
+    c.beginPath(); c.arc(0, hy, hr - r * 0.03, Math.PI * 0.7, Math.PI * 1.5); c.stroke();
+    c.restore();
     // collar
     c.fillStyle = "rgba(235,248,255,0.9)";
-    c.beginPath(); c.ellipse(0, -r * 0.18 + hr * 0.94, hr * 0.42, r * 0.1, 0, 0, TAU); c.fill();
-    // shine
-    c.strokeStyle = "rgba(255,255,255,0.8)";
+    c.beginPath(); c.ellipse(0, hy + hr * 0.94, hr * 0.42, r * 0.1, 0, 0, TAU); c.fill();
+    // glossy sweeping shine + a little sparkle
+    c.strokeStyle = "rgba(255,255,255,0.85)";
     c.lineWidth = r * 0.07;
-    c.beginPath(); c.arc(0, -r * 0.18, hr * 0.78, -2.2, -1.45); c.stroke();
+    c.beginPath(); c.arc(0, hy, hr * 0.78, -2.2, -1.45); c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.9)";
+    traceStar(c, hr * 0.42, hy - hr * 0.5, r * 0.1, 4, 0.42, t); c.fill();
     c.restore();
   }
   c.restore();
@@ -1708,6 +2034,8 @@ const Auto = {
       if (s.type === "bomb") continue;                    // NEVER the bomb
       if (s.type === "fast" && tier < 2) continue;
       if (s.type === "golden" && tier < 3) continue;
+      if (s.type === "heart" && tier < TUNE.HEART_AUTO_TIER) continue;  // gated
+      if (s.type === "heart") return s;                   // grab hearts when able
       const tte = s.timeToExit();
       if (tte < minLead) continue;                        // too late to react
       if (s.type === "golden") return s;                  // jackpot: always
@@ -1843,6 +2171,7 @@ const Game = {
   chapterProgress: 0, chapterNeed: TUNE.CHAPTER_POINTS_BASE,
   prevScene: 0, sceneFade: 1,
   spawnTimer: 1.2, lastGoldenAt: -99,
+  heartTimer: 99, lastHeartAt: -99, lastLossAt: -99,   // rare healing heart
   time: 0,
 
   get speedMult() {
@@ -1858,6 +2187,10 @@ const Game = {
   get fastChance() {
     return Math.min(TUNE.FAST_CHANCE_CAP, TUNE.FAST_CHANCE_BASE + TUNE.FAST_CHANCE_RAMP * this.chapter);
   },
+  // hearts get RARER each chapter so healing never outpaces the difficulty
+  get heartInterval() {
+    return TUNE.HEART_SPAWN_BASE * Math.pow(TUNE.HEART_SPAWN_CHAPTER_RARER, this.chapter);
+  },
 
   start() {
     this.mode = "playing";
@@ -1867,6 +2200,7 @@ const Game = {
     this.chapterNeed = TUNE.CHAPTER_POINTS_BASE;
     this.prevScene = 0; this.sceneFade = 1;
     this.spawnTimer = 0.8; this.lastGoldenAt = -99;
+    this.heartTimer = TUNE.HEART_SPAWN_BASE; this.lastHeartAt = -99; this.lastLossAt = -99;
     stars.length = 0; particles.length = 0; popups.length = 0;
     beams.length = 0; pendingShots.length = 0;
     Auto.cooldown = 60 / Auto.spm; Auto.helperCooldown = 4;
@@ -1897,6 +2231,7 @@ const Game = {
   },
 
   onPop(star) {
+    if (star.type === "heart") { this.onHeart(star, false); return; }
     let pts, popupColor;
     if (star.type === "golden") {
       pts = TUNE.POINTS_GOLDEN; popupColor = "#ffd76e";
@@ -1935,6 +2270,7 @@ const Game = {
   // but does NOT advance the streak — it protects combos, not builds them
   autoPop(star) {
     if (star.dead) return;
+    if (star.type === "heart") { this.onHeart(star, true); return; }
     star.dead = true;
     const golden = star.type === "golden";
     const pts = golden ? TUNE.POINTS_GOLDEN
@@ -1955,6 +2291,31 @@ const Game = {
     spawnDust(star.x, star.y, this.dustFor(star));
     this.addProgress(gained);
     this.syncHud(true);
+  },
+
+  // healing heart caught → restore a life, or bonus dust at full HP
+  onHeart(star, byAuto) {
+    if (star.dead) return;
+    star.dead = true;
+    Sfx.heal();
+    addFlash("255,160,205", REDUCED ? 0.14 : 0.3);        // warm pink flash
+    burstParticles(star.x, star.y, ["#ff9ec9", "#ff7eb0", "#ffd0e6", "#fff"], 20, 240, ["heart", "dot"]);
+    // the mascot does a relieved little cheer + tosses hearts
+    Mascot.cheer();
+    burstParticles(Mascot.x, Mascot.y - Mascot.r, ["#ffb3d9", "#ff7eb0"], 7, 160, ["heart"]);
+    if (this.lives < TUNE.MAX_LIVES) {
+      this.lives = Math.min(TUNE.MAX_LIVES, this.lives + TUNE.HEART_HEAL);
+      this.syncHud();
+      addPopup(star.x, star.y, "+1 life ♥", "#ff9ec9", true);
+      // pop the regained heart pip
+      const hearts = ui.livesChip.querySelectorAll(".heart");
+      const h = hearts[this.lives - 1];
+      if (h) { h.classList.add("healed"); setTimeout(() => h.classList.remove("healed"), 600); }
+    } else {
+      // already full — never wasted: give a chunk of dust instead
+      spawnDust(star.x, star.y, TUNE.HEART_FULLHP_DUST);
+      addPopup(star.x, star.y, "full ♥ +dust", "#ffd76e", true);
+    }
   },
 
   onBomb(star) {
@@ -1984,6 +2345,7 @@ const Game = {
 
   loseLife() {
     if (this.lives <= 0) return;
+    this.lastLossAt = this.time;   // hearts stay away a beat after a loss
     this.lives--;
     this.syncHud();
     const hearts = ui.livesChip.querySelectorAll(".heart");
@@ -2103,6 +2465,21 @@ const Game = {
         this.spawn();
         this.spawnTimer = this.spawnInterval * rand(1 - TUNE.SPAWN_JITTER, 1 + TUNE.SPAWN_JITTER);
       }
+      // --- rare healing heart: gated by min-gap + post-loss cooldown so it
+      //     always feels earned, never automatic right after a life is lost ---
+      this.heartTimer -= dt;
+      if (this.heartTimer <= 0) {
+        const canSpawn = !stars.some((s) => s.type === "heart")
+          && (this.time - this.lastHeartAt) > TUNE.HEART_MIN_GAP
+          && (this.time - this.lastLossAt) > TUNE.HEART_AFTER_LOSS_COOLDOWN;
+        if (canSpawn) {
+          stars.push(new Star("heart", 1));
+          this.lastHeartAt = this.time;
+          this.heartTimer = this.heartInterval * rand(1 - TUNE.HEART_SPAWN_JITTER, 1 + TUNE.HEART_SPAWN_JITTER);
+        } else {
+          this.heartTimer = 1.5;    // conditions not met — re-check shortly
+        }
+      }
     }
     let bombVisible = false;
     for (let i = stars.length - 1; i >= 0; i--) {
@@ -2180,26 +2557,33 @@ function renderShop() {
     const u = UPGRADES[key], lvl = Game.upg[key];
     const maxed = lvl >= u.maxLevel;
     const cost = upgCost(key);
-    const row = document.createElement("div");
-    row.className = "upg-row";
+    const affordable = !maxed && Game.dust >= cost;
+    const card = document.createElement("div");
+    card.className = "upg-card " + (maxed ? "maxed" : affordable ? "afford" : "dim");
+    card.dataset.key = key;
     const desc = key === "targeting"
       ? "Teaches your buddy fancier catches, tier by tier."
       : u.desc;
     const effect = upgEffectText(key);
-    row.innerHTML = `
+    // level pips give a satisfying at-a-glance sense of progress
+    const pipMax = Math.min(u.maxLevel, 10);
+    let pips = "";
+    for (let i = 0; i < pipMax; i++) pips += `<i class="${i < lvl ? "on" : ""}"></i>`;
+    const lvlText = u.maxLevel > 10 ? `<span class="lvltext">Lv. ${lvl}/${u.maxLevel}</span>` : "";
+    card.innerHTML = `
       <div class="upg-icon">${u.icon}</div>
       <div class="upg-info">
-        <div class="upg-name">${u.name}<span class="lvl">LV ${lvl}${u.maxLevel > 1 ? "/" + u.maxLevel : ""}</span></div>
+        <div class="upg-name">${u.name}<span class="upg-pips">${pips}${lvlText}</span></div>
         <div class="upg-desc">${desc}</div>
         ${effect ? `<div class="upg-effect">${effect}</div>` : ""}
       </div>
-      <button class="upg-buy${maxed ? " maxed" : ""}" ${maxed || Game.dust < cost ? "disabled" : ""}>
-        ${maxed ? "MAX ♥" : "✦ " + cost}
+      <button class="upg-buy${maxed ? " maxed" : ""}" ${maxed || !affordable ? "disabled" : ""}>
+        ${maxed ? "MAX ♥" : `<span class="cost-ico">✦</span> ${cost}`}
       </button>`;
     if (!maxed) {
-      row.querySelector(".upg-buy").addEventListener("click", () => buyUpgrade(key));
+      card.querySelector(".upg-buy").addEventListener("click", () => buyUpgrade(key));
     }
-    ui.shopItems.appendChild(row);
+    ui.shopItems.appendChild(card);
   }
 }
 function buyUpgrade(key) {
@@ -2211,6 +2595,11 @@ function buyUpgrade(key) {
   Sfx.buy();
   renderShop();
   Game.syncHud();
+  // purchase juice: pulse the card + tick the dust badge
+  const card = ui.shopItems.querySelector(`.upg-card[data-key="${key}"]`);
+  if (card) { card.classList.remove("bought"); void card.offsetWidth; card.classList.add("bought"); }
+  const badge = ui.shopDustCount.parentElement;
+  if (badge) { badge.classList.remove("tick"); void badge.offsetWidth; badge.classList.add("tick"); }
 }
 function openShop() {
   Game.paused = true;
